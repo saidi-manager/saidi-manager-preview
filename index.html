@@ -1445,8 +1445,9 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
     /* الجدول الحقيقي اللي الشاشة بتقراه: saidi_standings_by_acct_v1[account] */
     var byAcct = {}, acct = null;
     try { byAcct = JSON.parse(localStorage.getItem(BYACCT) || '{}') || {}; } catch (e) { byAcct = {}; }
-    try { acct = localStorage.getItem('saidi_state_owner_v1') || ''; } catch (e) {}
-    if (!acct) { try { var cu = JSON.parse(localStorage.getItem('saidi_curr_user_v13') || 'null'); acct = cu && (cu.id || cu.email) || ''; } catch (e) {} }
+    /* SAIDI_ACCT_KEY_V1: نفس مفتاح الشاشة — saidiClubAcctWho = إيميل curr_user بحروف صغيرة */
+    try { var cu0 = JSON.parse(localStorage.getItem('saidi_curr_user_v13') || 'null'); acct = cu0 ? String(cu0.email || cu0.id || '').toLowerCase().trim() : ''; } catch (e) { acct = ''; }
+    if (!acct) { try { acct = String(localStorage.getItem('saidi_state_owner_v1') || '').toLowerCase().trim(); } catch (e) {} }
     if (!acct || !Array.isArray(byAcct[acct])) {
       var keys = Object.keys(byAcct);
       for (var ki = 0; ki < keys.length; ki++) { if (Array.isArray(byAcct[keys[ki]]) && byAcct[keys[ki]].length) { acct = keys[ki]; break; } }
@@ -1456,12 +1457,27 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
     /* الفرق: fixtureOrder + أي فريق موجود في الجدول أو في نتايج المستخدم */
     var sched = [];
     try { sched = JSON.parse(localStorage.getItem(SCHED) || '[]') || []; } catch (e) { sched = []; }
-    var teams = meta.fixtureOrder.slice();
+    /* SAIDI_TEAMS_LOCK_V2: الجدول المعروض = saidi_league_fixtures_v2.teams بالظبط.
+       لو fixtureOrder ملوّث بيتصلح من الستور. ممنوع البناء من صفوف الترتيب. */
+    var storeTeams = [];
+    try {
+      var st0 = JSON.parse(localStorage.getItem('saidi_league_fixtures_v2') || 'null');
+      if (st0 && Array.isArray(st0.teams)) {
+        var uq = [], uu = {};
+        st0.teams.forEach(function (x) { x = String(x == null ? '' : x).trim(); if (x && !uu[x]) { uu[x] = 1; uq.push(x); } });
+        if (uq.length >= 2) storeTeams = uq;
+      }
+    } catch (e) {}
+    var teams = (storeTeams.length >= 2) ? storeTeams.slice() : meta.fixtureOrder.slice();
+    if (storeTeams.length >= 2) {
+      try {
+        var sameOrder = Array.isArray(meta.fixtureOrder) && meta.fixtureOrder.length === teams.length &&
+          meta.fixtureOrder.every(function (x, i) { return String(x) === String(teams[i]); });
+        if (!sameOrder) { meta.fixtureOrder = teams.slice(); localStorage.setItem(META, JSON.stringify(meta)); }
+      } catch (e) {}
+    }
     var seen = {};
     teams.forEach(function (n) { seen[n] = 1; });
-    /* SAIDI_TEAMS_LOCK_V1: الفرق من fixtureOrder بس.
-       أي صف في الجدول القديم أو أي طرف في الجدول الزمني اسمه بره القايمة
-       بيتشال من العرض — مابيتضافش. البيانات نفسها بتتحفظ في باك أب، مفيش مسح. */
     var droppedRows = [], droppedNames = [];
     if (Array.isArray(rows0)) {
       rows0 = rows0.filter(function (r) {
@@ -1478,11 +1494,11 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
     });
     try {
       window.__SAIDI_STANDINGS_FIX.teamsLock = {
+        src: storeTeams.length >= 2 ? 'store' : 'fixtureOrder',
         order: teams.length, droppedRows: droppedRows.length, droppedNames: droppedNames
       };
       if (droppedRows.length) localStorage.setItem('saidi_standings_extra_v1', JSON.stringify(droppedRows));
-    } catch (e) {}
-    if (teams.length < 2) return;
+    } catch (e) {}    if (teams.length < 2) return;
 
     /* شبكة مواعيد الموسم: ١٧ يوم × (٤ العصر و١٠ بالليل)، ليالي الكأس ٤/٨/١٢/١٧ الساعة ٢٢ = كأس */
     var CUP_NIGHTS = [4, 8, 12, 17], HOURS = [16, 22];
@@ -1534,6 +1550,34 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
     });
 
     /* اسم النادي من نفس مصادر التطبيق، وأخيرًا من صفوف الجدول المحفوظ نفسه */
+    /* SAIDI_STORE_RESULTS_V1: نتايج saidi_league_fixtures_v2 هي المرجع — بتتطبق
+       على الفيكستشرز قبل أي حساب، عشان الجدول مايفضلش أصفار بعد reload. */
+    try {
+      var stR = JSON.parse(localStorage.getItem('saidi_league_fixtures_v2') || 'null');
+      if (stR && Array.isArray(stR.fixtures)) {
+        var byPairR = {};
+        fx.forEach(function (f) {
+          var pk1 = [String(f.home), String(f.away)].sort().join('|');
+          (byPairR[pk1] = byPairR[pk1] || []).push(f);
+        });
+        stR.fixtures.forEach(function (sf) {
+          if (!sf || !sf.score) return;
+          var s1 = null;
+          if (Array.isArray(sf.score)) s1 = [+sf.score[0], +sf.score[1]];
+          else { var mmS = String(sf.score).match(/(\d+)\s*-\s*(\d+)/); if (mmS) s1 = [+mmS[1], +mmS[2]]; }
+          if (!s1) return;
+          var cands = byPairR[[String(sf.home), String(sf.away)].sort().join('|')] || [];
+          var tgt = null;
+          for (var q = 0; q < cands.length; q++) { if (!cands[q].score && String(cands[q].home) === String(sf.home)) { tgt = cands[q]; break; } }
+          if (!tgt) { for (var q2 = 0; q2 < cands.length; q2++) { if (!cands[q2].score) { tgt = cands[q2]; break; } } }
+          if (!tgt) return;
+          var hh = s1[0], aa = s1[1];
+          if (String(tgt.home) !== String(sf.home)) { var tp = hh; hh = aa; aa = tp; }
+          tgt.score = [hh, aa]; tgt.playedAt = 'store';
+        });
+      }
+    } catch (e) {}
+
     var clubName = '';
     try { clubName = (JSON.parse(localStorage.getItem('saidi_club_data_v13') || '{}') || {}).name || ''; } catch (e) {}
     if (!clubName) { try { clubName = (JSON.parse(localStorage.getItem('saidi_curr_user_v13') || '{}') || {}).name || ''; } catch (e) {} }
@@ -1696,11 +1740,9 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
 
     /* أي نتيجة محفوظة مش لاقية فيكستشر ⇒ مفيش أي كتابة خالص: لا جدول ولا meta ولا byAcct.
        السكوت أسلم من مسح تقدم اللاعب. */
-    if (unplaced > 0) {
-      try { window.__SAIDI_STANDINGS_FIX.ran = false; window.__SAIDI_STANDINGS_FIX.step = 'kept-all:unplaced'; } catch (e) {}
-      try { console.warn('[season-standings] KEPT everything (no writes): unplaced=' + unplaced + ' club="' + clubName + '"'); } catch (e) {}
-      return;
-    }
+    /* SAIDI_NO_KEPT_ALL: صف مش لاقي مكان مابيوقفش تصليح الجدول — بيتشال من العرض
+       وبيتسجل، والنتايج المحفوظة في الجدول الزمني مابتتمسحش. */
+    try { window.__SAIDI_STANDINGS_FIX.unplaced = unplaced; } catch (e) {}
 
     var table = E.tableFrom(teams, bal.fixtures);
 
@@ -1738,7 +1780,16 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
     try { window.__SAIDI_STANDINGS_FIX.ran = true; window.__SAIDI_STANDINGS_FIX.step = 'done'; } catch (e) {}
     try { localStorage.setItem(META, JSON.stringify(meta)); }
     catch (e) { try { console.warn('[season-standings] meta write failed (quota?):', e && e.message); } catch (_) {} }
-    if (acct) { byAcct[acct] = merged; try { localStorage.setItem(BYACCT, JSON.stringify(byAcct)); } catch (e) {} }
+    /* SAIDI_WRITE_ALL_KEYS */
+    if (acct) {
+      byAcct[acct] = merged;
+      try {
+        Object.keys(byAcct).forEach(function (k2) {
+          if (k2 !== acct && String(k2).toLowerCase().trim() === acct) byAcct[k2] = merged;
+        });
+      } catch (e) {}
+      try { localStorage.setItem(BYACCT, JSON.stringify(byAcct)); localStorage.setItem('saidi_standings_owner_v1', acct); } catch (e) {}
+    }
     try { localStorage.removeItem(SIM); } catch (e) {}
     try {
       if (window.__SAIDI_DEBUG || localStorage.getItem('saidi_debug_standings') === '1') {
@@ -7191,7 +7242,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=533,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=534,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -18970,7 +19021,8 @@ body:not(.sm-nav-open) .sm-nav-btn > .sa-chev{display:none!important}
   if (window.__SAIDI_STORE_SYNC && window.__SAIDI_STORE_SYNC.v >= 1) return;
 
   var ALLFX = 'saidi_league_fixtures_v2', SCHED = 'saidi_league_sched_v15',
-      WRITEC = 'saidi_v2_writecount', MIRROR = 'saidi_settle_v1';
+      WRITEC = 'saidi_v2_writecount', MIRROR = 'saidi_settle_v1',
+      META = 'saidi_league_meta_v17', BYACCT = 'saidi_standings_by_acct_v1';
 
   var S = window.__SAIDI_STORE_SYNC = {
     v: 1, runs: 0, patched: 0, replacedBot: 0, kept: 0, ambiguous: 0, flipped: 0,
@@ -19048,12 +19100,100 @@ body:not(.sm-nav-open) .sm-nav-btn > .sa-chev{display:none!important}
     return r.bot ? 'bot' : 'patched';
   }
 
+  function acctKey() {
+    var a = '';
+    try { var cu = JSON.parse(localStorage.getItem('saidi_curr_user_v13') || 'null'); a = cu ? String(cu.email || cu.id || '').toLowerCase().trim() : ''; } catch (e) { a = ''; }
+    if (!a) { try { a = String(localStorage.getItem('saidi_state_owner_v1') || '').toLowerCase().trim(); } catch (e) {} }
+    return a;
+  }
+
+  /* النقاط لازم توصل للحالة اللي الجدول بيقرا منها فعلًا: saidi_standings_by_acct_v1[acct] */
+  function syncStandings(st) {
+    try {
+      var E = window.SEASON_ENGINE;
+      if (!E || typeof E.tableFrom !== 'function') return;
+      if (!st || !Array.isArray(st.teams) || st.teams.length < 2) return;
+      var table = E.tableFrom(st.teams, st.fixtures);
+      if (!table || !table.length) return;
+      var acct = acctKey();
+      if (!acct) return;
+      var byAcct = j(BYACCT) || {};
+      var rows0 = Array.isArray(byAcct[acct]) ? byAcct[acct] : ((j(META) || {}).standings || []);
+      var old = {};
+      rows0.forEach(function (r) { if (r && r.name) old[n(r.name)] = r; });
+      var merged = table.map(function (r) {
+        return Object.assign({}, old[r.name] || {}, {
+          name: r.name, played: r.played, won: r.won, draw: r.draw, lost: r.lost,
+          gf: r.gf, ga: r.ga, pts: r.pts, rank: r.rank
+        });
+      });
+      byAcct[acct] = merged;
+      try {
+        Object.keys(byAcct).forEach(function (k2) { if (k2 !== acct && String(k2).toLowerCase().trim() === acct) byAcct[k2] = merged; });
+      } catch (e) {}
+      writing = true;
+      try {
+        localStorage.setItem(BYACCT, JSON.stringify(byAcct));
+        var m = j(META) || {};
+        m.standings = merged;
+        m.fixtureOrder = st.teams.slice();
+        localStorage.setItem(META, JSON.stringify(m));
+      } finally { writing = false; }
+      S.standingsSynced = (S.standingsSynced || 0) + 1;
+      note({ kind: 'standings', rows: merged.length });
+    } catch (e) { S.lastErr = 'std:' + String((e && e.message) || e); }
+  }
+
+  /* fixtureOrder ممنوع يشيل أندية مش من فرق الستور */
+  function guardMeta(v) {
+    try {
+      var o = JSON.parse(v);
+      if (!o || !Array.isArray(o.fixtureOrder)) return v;
+      var st = j(ALLFX);
+      if (!st || !Array.isArray(st.teams) || !st.teams.length) return v;
+      var keep = {};
+      st.teams.forEach(function (t) { keep[n(t)] = 1; });
+      var dropped = [];
+      o.fixtureOrder = o.fixtureOrder.filter(function (t) { if (keep[n(t)]) return true; dropped.push(t); return false; });
+      if (dropped.length) {
+        S.metaDropped = (S.metaDropped || 0) + dropped.length;
+        note({ kind: 'meta_drop', n: dropped.length, names: dropped.slice(0, 20) });
+        return JSON.stringify(o);
+      }
+    } catch (e) {}
+    return v;
+  }
+
   function bump(kind) {
     if (kind === 'patched') S.patched++;
     else if (kind === 'bot') S.replacedBot++;
     else if (kind === 'kept') S.kept++;
     else if (kind === 'ambiguous') S.ambiguous++;
     else if (kind === 'no_pair') S.noPair++;
+  }
+
+  /* نفس النتيجة تتكتب في الجدول الزمني كمان: بلوك الترتيب بيحسب من سched،
+     فلو السطر فضل فاضي النقاط بتضيع مع أول reload. */
+  function syncSched(fixture, sc) {
+    try {
+      var list = j(SCHED);
+      if (!Array.isArray(list) || !list.length) return;
+      var hit = 0;
+      list.forEach(function (m) {
+        if (!m) return;
+        if (n(m.home) !== n(fixture.home) || n(m.away) !== n(fixture.away)) return;
+        if (hasScore(m)) return;
+        m.score = sc[0] + ' - ' + sc[1];
+        m.settledAt = fixture.settledAt || new Date().toISOString();
+        m.status = 'انتهت ';
+        hit++;
+      });
+      if (hit) {
+        writing = true;
+        try { localStorage.setItem(SCHED, JSON.stringify(list)); } finally { writing = false; }
+        S.schedSynced = (S.schedSynced || 0) + hit;
+      }
+    } catch (e) { S.lastErr = 'sched:' + String((e && e.message) || e); }
   }
 
   /* حسم واحد — من خطاف commit */
@@ -19064,7 +19204,7 @@ body:not(.sm-nav-open) .sm-nav-btn > .sa-chev{display:none!important}
       var st = j(ALLFX);
       if (!st || !Array.isArray(st.fixtures) || !st.fixtures.length) { S.lastErr = 'no_store'; return 'no_store'; }
       var kind = place(st, fixture.home, fixture.away, sc, fixture.settledAt);
-      if (kind === 'patched' || kind === 'bot') save(st);
+      if (kind === 'patched' || kind === 'bot') { save(st); syncSched(fixture, sc); syncStandings(st); }
       bump(kind);
       S.last = { kind: kind, home: n(fixture.home), away: n(fixture.away), score: sc };
       return kind;
@@ -19089,7 +19229,7 @@ body:not(.sm-nav-open) .sm-nav-btn > .sa-chev{display:none!important}
         if (kind === 'patched' || kind === 'bot') wrote++;
         bump(kind);
       });
-      if (wrote) save(st);
+      if (wrote) { save(st); syncStandings(st); }
 
       /* تسجيل: نتايج في المرآة مالهاش سطر في الجدول (مش بنخمّن اتجاهها) */
       var mir = j(MIRROR);
@@ -19202,6 +19342,7 @@ body:not(.sm-nav-open) .sm-nav-btn > .sa-chev{display:none!important}
     if (!LS.__saidiStoreSyncWrapped) {
       var origSet = LS.setItem.bind(LS);
       LS.setItem = function (k, v) {
+        if (k === META && !writing) { try { v = guardMeta(v); } catch (e) {} }
         var r = origSet(k, v);
         if (k === SCHED && !writing) {
           writing = true;
