@@ -7038,7 +7038,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=518,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=519,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -16517,6 +16517,127 @@ body:has(#saidi-end-layer) #saidi-ev-strip{display:none !important}
   if (!install()) { var t = 0, iv = setInterval(function () { if (install() || ++t > 1200) clearInterval(iv); }, 250); }
   setInterval(function () { if (off()) { install(); dropChip(); } }, 1500);
   try { var mo = new MutationObserver(function () { if (off()) dropChip(); }); mo.observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+})();
+</script>
+<script id="saidi-safe-save-519">
+/* ===== SAIDI-SAFE-SAVE-519 =====
+   حفظ آمن بلا فقدان:
+   ١) نسخة من القيمة القديمة قبل أي كتابة على مفاتيح البيانات (حلقة ٣ نسخ في saidi_backup_v1).
+   ٢) ممنوع كتابة قيمة فاضية فوق قيمة مليانة (بتتسجل في saidi_guard_log_v1).
+   ٣) لو المساحة اتملّت (QuotaExceededError) بيظهر تحذير واضح للاعب بدل ما يضيع في الكونسول.
+   ٤) علامات الترحيل ما تتكتبش غير بعد ما نتأكد إن كتابة البيانات نجحت (قراءة العلامة بترجّع القيمة المؤجلة).
+   البلوك ده معزول تمامًا: بيتشال بمسحه، ومش بيغيّر أي شكل حفظ ولا أي تصميم. */
+(function () {
+  if (window.__SAIDI_SAFE_SAVE_519) return;
+  window.__SAIDI_SAFE_SAVE_519 = 'v1';
+
+  var DATA = ['saidi_club_data_v13','saidi_clubs_by_acct_v1','saidi_club_owner_v1','saidi_career_v1',
+    'saidi_league_sched_v15','saidi_cup_sched_v14','saidi_league_fixtures_v2','saidi_standings_by_acct_v1',
+    'saidi_top_scorers_v15','saidi_top_assists_v15','saidi_league_meta_v17','saidi_market_pool_v13',
+    'saidi_fin_ledger_v16','saidi_youth_squad_v13','saidi_lineups_by_acct_v1','saidi_tactics_by_acct_v1',
+    'saidi_infrastructure_v13','saidi_board_staff_v13'];
+  var RING = 'saidi_backup_v1', MAX = 3, KLOG = 'saidi_guard_log_v1', WARN_ID = 'saidi-storage-warn-519';
+  var FLAG = /(migrated_v1|_migration_v[0-9]+|saidi_guard_v3_done|saidi_guard_stripped|saidi_league_ns_migrated_v1)$/;
+
+  var LS = window.localStorage;
+  var set = LS.setItem, get = LS.getItem, rem = LS.removeItem;   /* الطرق الفعلية على الكائن نفسه (التطبيق بيلفها) */
+  var pending = {}, flushQueued = false, failureSeen = false, banner = null;
+
+  function log(o) {
+    try { var l = JSON.parse(set === undefined ? '[]' : (localStorage.getItem(KLOG) || '[]')); if (!Array.isArray(l)) l = []; l.unshift(o); set.call(localStorage, KLOG, JSON.stringify(l.slice(0, 60))); } catch (e) {}
+  }
+  function ring() { try { var r = JSON.parse(localStorage.getItem(RING) || '[]'); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
+  function looksEmpty(v) {
+    if (v == null || v === '') return true;
+    try { var p = JSON.parse(v); if (Array.isArray(p)) return p.length === 0; if (p && typeof p === 'object') return Object.keys(p).length === 0; } catch (e) { return false; }
+    return false;
+  }
+  function isQuota(e) {
+    if (!e) return false;
+    var n = String(e.name || ''), m = String(e.message || e || '');
+    return /quota/i.test(n) || e.code === 22 || e.code === 1014 || /quota/i.test(m) || /exceeded/i.test(m);
+  }
+  function showWarn() {
+    try { window.__SAIDI_STORAGE_FULL = 1; } catch (e) {}
+    try {
+      if (banner && document.body && document.body.contains(banner)) { banner.style.display = 'block'; return; }
+      if (!document.body) { setTimeout(showWarn, 500); return; }
+      banner = document.createElement('div');
+      banner.id = WARN_ID;
+      banner.setAttribute('role', 'alert');
+      banner.setAttribute('dir', 'rtl');
+      banner.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;background:#7f1d1d;color:#fff;' +
+        'font:900 14px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:12px 40px 12px 14px;border-radius:12px;' +
+        'box-shadow:0 8px 24px rgba(0,0,0,.45)';
+      banner.textContent = 'الحفظ على الجهاز مش شغال — مساحة التخزين اتملّت. أي تقدم جديد مش بيتخزن. امسح بيانات اللعبة أو فضّي مساحة.';
+      var x = document.createElement('button');
+      x.textContent = '×';
+      x.style.cssText = 'position:absolute;left:8px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:#ffd9c7;font-size:18px;font-weight:900;cursor:pointer';
+      x.onclick = function () { banner.style.display = 'none'; };
+      banner.appendChild(x);
+      document.body.appendChild(banner);
+    } catch (e) {}
+  }
+  function flush() {
+    flushQueued = false;
+    var keys = Object.keys(pending), vals = pending;
+    pending = {};
+    if (failureSeen) { failureSeen = false; log({ at: Date.now(), why: 'migration-flag-dropped', keys: keys }); return; }
+    for (var i = 0; i < keys.length; i++) {
+      try { set.call(localStorage, keys[i], vals[keys[i]]); } catch (e) { if (isQuota(e)) showWarn(); log({ at: Date.now(), why: 'flag-write-failed', key: keys[i] }); }
+    }
+  }
+  function schedule() { if (flushQueued) return; flushQueued = true; setTimeout(flush, 0); }
+
+  function safeSet(k, v) {
+    k = String(k);
+    if (FLAG.test(k)) { pending[k] = String(v); schedule(); return; }   /* علامة الترحيل مؤجلة */
+    if (DATA.indexOf(k) >= 0) {
+      var prev = null;
+      try { prev = get.call(this, k); } catch (e) {}
+      if (prev && prev !== v && looksEmpty(v) && window.__SAIDI_ALLOW_EMPTY_WRITE !== 1) {
+        log({ at: Date.now(), key: k, why: 'empty-over-data' });
+        try { if (window.__SAIDI_WRITE_GUARD) window.__SAIDI_WRITE_GUARD.emptyBlocked = (window.__SAIDI_WRITE_GUARD.emptyBlocked || 0) + 1; } catch (e) {}
+        return;
+      }
+      try { if (prev && prev !== v && looksEmpty(v) && window.__SAIDI_ALLOW_EMPTY_WRITE === 1) log({ at: Date.now(), key: k, why: 'empty-allowed' }); } catch (e) {}
+      if (prev && prev !== v) {
+        try {
+          var r = ring();
+          r.push({ at: Date.now(), key: k, prev: prev, len: prev.length });
+          while (r.length > MAX) r.shift();
+          set.call(localStorage, RING, JSON.stringify(r));
+        } catch (e) { if (isQuota(e)) showWarn(); }
+      }
+    }
+    try { return set.call(this, k, v); }
+    catch (e) {
+      if (isQuota(e)) { failureSeen = true; showWarn(); log({ at: Date.now(), why: 'quota', key: k }); }
+      throw e;
+    }
+  };
+  function safeGet(k) {
+    k = String(k);
+    if (Object.prototype.hasOwnProperty.call(pending, k)) return pending[k];
+    return get.call(this, k);
+  }
+  function safeRem(k) {
+    k = String(k);
+    try { delete pending[k]; } catch (e) {}
+    return rem.call(this, k);
+  }
+  try { LS.setItem = safeSet; LS.getItem = safeGet; LS.removeItem = safeRem; } catch (e) {}
+  try { Storage.prototype.setItem = safeSet; Storage.prototype.getItem = safeGet; Storage.prototype.removeItem = safeRem; } catch (e) {}
+
+  /* استرجاع نسخة محفوظة: window.__SAIDI_RESTORE_519(n) — 0 = الأحدث */
+  window.__SAIDI_RESTORE_519 = function (n) {
+    var r = ring(); if (!r.length) return { ok: false, why: 'no-backup' };
+    var i = Math.max(0, Math.min(r.length - 1, (typeof n === 'number' ? n : 0)));
+    var e = r[r.length - 1 - i];
+    if (!e || typeof e.prev !== 'string') return { ok: false, why: 'bad-entry' };
+    try { set.call(localStorage, e.key, e.prev); return { ok: true, key: e.key, at: e.at }; } catch (x) { return { ok: false, why: String(x && x.message || x) }; }
+  };
+  window.__SAIDI_BACKUP_STAT = function () { return { count: ring().length, entries: ring().map(function (e) { return { key: e.key, at: e.at, len: e.len }; }), full: !!window.__SAIDI_STORAGE_FULL }; };
 })();
 </script>
 </body>
