@@ -355,6 +355,56 @@
        - مفيش جلسة (زائر/ضيف) → كتابة نادي البذرة وصف الأدمن وهوية
          الأدمن بالبصمة بتتقفل.
      ============================================================ -->
+<script id="saidi-guest-migrate-526">
+/* ===== SAIDI-GUEST-MIGRATE-526 =====
+   ترحيل الضيوف اللي اتوقفوا بالشكل القديم المكسور (email فيه '@').
+   لازم يشتغل قبل saidi-guest-state-515، لأن ٥١٥ بيمسح الهوية دي ويرجّع شاشة الدخول.
+   بيحوّل هوية الضيف للشكل الصح (id = local_<ts> بدون @ · email فاضي · localOnly) ،
+   وبيـرحّل ناديه من saidi_clubs_by_acct_v1[المفتاح القديم] للمفتاح الجديد.
+   مفيش مسح لأي نادي أو حفظ — نقل مفتاح بس. */
+(function () {
+  if (window.__SAIDI_GUEST_MIGRATE_526) return;
+  window.__SAIDI_GUEST_MIGRATE_526 = 'v1';
+  try {
+    var L = window.localStorage;
+    if (L.getItem('saidi_local_only_v1') !== '1') return;
+    var raw = L.getItem('saidi_curr_user_v13');
+    if (!raw) return;
+    var u = JSON.parse(raw);
+    if (!u || !u.email || String(u.email).indexOf('@') < 0) return;      /* مش ضيف قديم مكسور */
+    var oldOwner = String(L.getItem('saidi_state_owner_v1') || '');
+    if (oldOwner && oldOwner.indexOf('@') < 0) return;                    /* متصلح بالفعل */
+    var oldKey = String(u.email).toLowerCase().trim();
+    var gid = 'local_' + Date.now();
+    var moved = null;
+    try {
+      var m = JSON.parse(L.getItem('saidi_clubs_by_acct_v1') || '{}') || {};
+      var hit = m[oldKey] || m[u.email];
+      if (hit) {
+        m[gid] = hit;
+        L.setItem('saidi_clubs_by_acct_v1', JSON.stringify(m));
+        moved = hit;
+      }
+    } catch (e) {}
+    L.setItem('saidi_curr_user_v13', JSON.stringify({
+      id: gid, name: u.name || 'ضيف', email: '', pass: '',
+      governorate: u.governorate || '', youthCenter: u.youthCenter || 'بدون نادي',
+      avatar: u.avatar || '', banned: false, role: 'coach',
+      registeredAt: u.registeredAt || '', localOnly: true
+    }));
+    L.setItem('saidi_state_owner_v1', gid);
+    L.setItem('saidi_acct_stamp_v1', JSON.stringify({ who: gid, tab: 'migrate526', ts: Date.now() }));
+    L.removeItem('saidi_signed_out_v1');
+    /* لو ناديه المحفوظ فيه لاعيبة، رجّع بياناته للواجهة بدل النادي الافتراضي */
+    try {
+      if (moved && Array.isArray(moved.squad) && moved.squad.length > 0) {
+        L.setItem('saidi_club_data_v13', JSON.stringify(moved));
+      }
+    } catch (e) {}
+    window.__SAIDI_MIGRATED_526 = { from: oldKey, to: gid, club: moved ? moved.name : '' };
+  } catch (e) {}
+})();
+</script>
 <script id="saidi-guest-state-515">
 /* ===== SAIDI-GUEST-STATE-515 (early, before the app reads localStorage) =====
    تصحيح حالة الجهاز قبل ما التطبيق يقرأ الكاش:
@@ -7085,7 +7135,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=527,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=528,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
