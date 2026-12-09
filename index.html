@@ -1664,15 +1664,7 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
         /* ممنوع نكتب جدول فاضي، وممنوع نضيّع نتيجة محفوظة — نسيب المفتاح زي ما هو */
         try { console.warn('[season-standings] SKIP schedule write: rebuilt=' + rebuilt.length + ' unplaced=' + unplaced + ' club="' + clubName + '"'); } catch (e) {}
       } else {
-        /* SAIDI-531: جدول النادي السليم (٣٠ ماتش، ١٥ أرض) ما يتعادش بناؤه —
-           إعادة البناء كانت بتقلب اتجاه الأرض/الخارج مع كل فتح للتطبيق. */
-        var __own = sched.length === 30 && sched.filter(function (m) { return m && m.home === clubName; }).length === 15 &&
-                    sched.every(function (m) { return m && (m.home === clubName || m.away === clubName); });
-        if (__own) {
-          window.__SAIDI_SCHED_FIXED = { season: seasonNo, n: sched.length, kept: 1 };
-          meta.legacyResultsKept = unmatched;
-          try { window.__SAIDI_STANDINGS_FIX.step = 'kept-own-schedule'; } catch (e) {}
-        } else try {
+        try {
           localStorage.setItem(SCHED, JSON.stringify(rebuilt));
           window.__SAIDI_SCHED_FIXED = { season: seasonNo, n: rebuilt.length };
           meta.legacyResultsKept = unmatched;
@@ -2498,24 +2490,9 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
   }
 
   /* ---------------- بناء الـstore (مرة واحدة، وبيقعد ثابت) ---------------- */
-  /* SAIDI-531: store belongs to one club + one season */
-  function storeMatchesMeta(st) {
-    if (!st || st.v !== 2 || !Array.isArray(st.teams) || st.teams.length !== 16) return false;
-    var meta0 = ls(META) || {};
-    if ((Number(st.seasonNo) || 1) !== (Number(meta0.seasonNo) || 1)) return false;
-    var mt = Array.isArray(meta0.fixtureOrder) ? meta0.fixtureOrder : [];
-    if (mt.length === 16) {
-      for (var i = 0; i < 16; i++) if (st.teams.indexOf(mt[i]) < 0) return false;
-      return true;
-    }
-    var cur = ''; try { cur = (ls('saidi_club_data_v13') || {}).name || ''; } catch (e) {}
-    return !cur || st.teams.indexOf(cur) >= 0;
-  }
   function ensureStore() {
     var st = getStore();
-    if (storeMatchesMeta(st)) return st;
-    if (st) { FIX.storeDropped = (FIX.storeDropped || 0) + 1;
-      try { console.warn('[standings-v2] store belongs to another club/season (' + st.club + ' / s' + st.seasonNo + ') - rebuilding'); } catch (e) {} }
+    if (st && st.v === 2 && Array.isArray(st.teams) && st.teams.length === 16) return st;
     var E = engine();
     if (!E) { FIX.step = 'no-engine'; return null; }
     var meta = ls(META);
@@ -2667,10 +2644,6 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
       var m = mergeRows(list, st);
       if (m.adopted) saveStore(st);
       FIX.mergeCalls = (FIX.mergeCalls || 0) + 1;
-      /* SAIDI-531: لو القايمة الواردة هي جدول النادي نفسه، ارجعها بدمج النتايج بس —
-         إعادة البناء كانت بتقلب اتجاه الأرض/الخارج عند كل فتح. */
-      var ownIn = list.length === 30 && list.every(function (x) { return x && (x.home === st.club || x.away === st.club); });
-      if (ownIn) { FIX.mergeKept = (FIX.mergeKept || 0) + 1; return m.rows; }
       var rebuilt = rebuildSched(st);
       if (rebuilt && rebuilt.length === 30) { FIX.mergeRebuilt = (FIX.mergeRebuilt || 0) + 1; return rebuilt; }
       return m.rows;
@@ -2758,11 +2731,8 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
           if (Array.isArray(rows)) {
             var m = mergeRows(rows, st);
             if (m.adopted) saveStore(st);
-            /* SAIDI-531: incoming schedule that already is this club's own 30 matches
-               keeps its own kickoff times; only results are merged into it. */
-            var ownOk = rows.length === 30 && rows.every(function (x) { return x && (x.home === st.club || x.away === st.club); });
-            if (ownOk) { v = JSON.stringify(m.rows); FIX.schedKept = (FIX.schedKept || 0) + 1; }
-            else { var rb = rebuildSched(st); v = JSON.stringify(rb && rb.length === 30 ? rb : m.rows); FIX.schedRebuilt = (FIX.schedRebuilt || 0) + 1; }
+            var rb = rebuildSched(st);
+            v = JSON.stringify(rb && rb.length === 30 ? rb : m.rows);
             FIX.schedWrites = (FIX.schedWrites || 0) + 1;
           }
         }
@@ -2801,13 +2771,10 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
       var rebuilt = rebuildSched(st);
       if (rebuilt) {
         var cur = ls(SCHED) || [];
-        var curOwn = cur.length === 30 && cur.every(function (x) { return x && (x.home === st.club || x.away === st.club); });
         var m2 = mergeRows(cur, st);
         if (m2.adopted) saveStore(st);
-        var outRows = curOwn ? m2.rows : rebuilt;
-        origSet(SCHED, JSON.stringify(outRows));
-        FIX.keptOwn = curOwn ? 1 : 0;
-        FIX.rebuilt = outRows.length;
+        origSet(SCHED, JSON.stringify(rebuilt));
+        FIX.rebuilt = rebuilt.length;
         FIX.home = rebuilt.filter(function (m) { return m.home === st.club; }).length;
         FIX.away = rebuilt.filter(function (m) { return m.away === st.club; }).length;
         FIX.listPlayed = rebuilt.filter(hasScore).length;
