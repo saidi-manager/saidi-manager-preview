@@ -410,6 +410,7 @@
   'use strict';
   if (window.__SAIDI_GATE_515) return;
   window.__SAIDI_GATE_515 = 'v1';
+  window.__SAIDI_GATE_FIX = 'dcl-guard';
   var T0 = Date.now(), TIMEOUT = 3000, done = false;
   var STAT = { t0: T0, releasedAt: 0, why: '', waited: 0 };
   window.__SAIDI_GATE_STAT = STAT;
@@ -434,7 +435,7 @@
   }
   var ov = null;
   function overlay() {
-    if (ov) return;
+    if (ov || done) return;   /* SAIDI-GATE-DCL-GUARD */
     try {
       ov = document.createElement('div');
       ov.id = 'saidi-gate-515';
