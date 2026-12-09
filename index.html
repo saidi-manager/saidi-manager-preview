@@ -7191,7 +7191,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=532,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=533,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -16994,13 +16994,34 @@ body:has(#saidi-end-layer) #saidi-ev-strip{display:none !important}
   /* __saidiGoLocal: المسار الرسمي */
   var origGo = window.__saidiGoLocal;
   window.__saidiGoLocal = function () { try { return window.__SAIDI_START_GUEST('goLocal'); } catch (e) { return origGo && origGo.apply(this, arguments); } };
-  /* أي زرار/لينك نصه «العب كضيف» → نفس الدالة، قبل أي handler تاني */
+  /* SAIDI-GUEST-CLICKFIX-533
+     السبب: المستمع القديم كان بيقرا textContent لسلسلة الآباء، ونص الـscript جوه الصفحة فيه «العب كضيف»،
+     فـBODY نفسه كان بيطابق الشرط — وأي كليك في أي مكان كان بيقلب الحساب لضيف ويعمل reload.
+     الإصلاح: المستمع مقصور على زرار/لينك ظاهر بس، وممنوع قراءة نص BODY/HTML/SCRIPT/STYLE/NOSCRIPT. */
   function isGuestText(t) { return /العب كضيف|كمّل لعب كضيف|العب كضيف دلوقتي/.test(String(t || '')); }
+  function guestVisibleText(el) {
+    try {
+      if (!el || el.nodeType !== 1) return '';
+      var tag = String(el.tagName || '').toUpperCase();
+      if (tag === 'BODY' || tag === 'HTML' || tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEMPLATE') return '';
+      var t = String(el.innerText || '');
+      return t.length > 200 ? t.slice(0, 200) : t;
+    } catch (e) { return ''; }
+  }
+  function isGuestControl(el) {
+    try {
+      if (!el || el.nodeType !== 1) return false;
+      var tag = String(el.tagName || '').toUpperCase();
+      if (tag !== 'BUTTON' && tag !== 'A') return false;
+      if (el.disabled) return false;
+      return isGuestText(guestVisibleText(el));
+    } catch (e) { return false; }
+  }
   document.addEventListener('click', function (ev) {
     try {
       var el = ev.target;
-      for (var i = 0; el && i < 5; i++) {
-        if (el.nodeType === 1 && isGuestText(el.textContent || '')) {
+      for (var i = 0; el && i < 4; i++) {
+        if (isGuestControl(el)) {
           ev.preventDefault(); ev.stopPropagation();
           try { if (el.setAttribute) el.setAttribute('data-busy', '1'); } catch (e) {}
           window.__SAIDI_START_GUEST('click');
