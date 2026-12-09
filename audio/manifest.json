@@ -1,0 +1,310 @@
+{
+  "meta": {
+    "game": "مدرب الصعيد أونلاين",
+    "kind": "commentary clips, one fixed commentator voice",
+    "voice": "Algenib",
+    "language": "ar",
+    "format": "mp3, mono, 32000 Hz",
+    "clip_count": 29,
+    "total_bytes": 544113,
+    "total_kb": 531.4,
+    "limits": {
+      "per_clip_bytes": 61440,
+      "total_bytes": 1536000
+    },
+    "instructions_base": "Live football commentary in colloquial Upper Egyptian (Saidi) Arabic, Qena region accent, never Modern Standard. Deep, gravelly, experienced male voice close to the microphone, urgent live broadcast energy, short punchy delivery, no music, no reverb.",
+    "notes": "One clip per event key. No music, no effects, commentator voice only. No real player or club names in the text."
+  },
+  "clips": [
+    {
+      "key": "kickoff",
+      "text": "يا أولاد… الماتش بدأ، وشدّوا حيلكم.",
+      "file": "kickoff.mp3",
+      "duration": 2.2,
+      "bytes": 13869,
+      "mood": "Settling in, calling the crowd to attention, brisk.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "goal",
+      "text": "هات الجول… هاته يا واد… جون!",
+      "file": "goal.mp3",
+      "duration": 3.19,
+      "bytes": 19701,
+      "mood": "Explodes into the goal shout on the last word.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "goal_late",
+      "text": "في آخر نفس… جون يا أبوي! في آخر نفس!",
+      "file": "goal_late.mp3",
+      "duration": 4.02,
+      "bytes": 24669,
+      "mood": "Disbelieving explosion, almost out of breath.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "own_goal",
+      "text": "يا نهار أبيض… جابها في مرماه هو!",
+      "file": "own_goal.mp3",
+      "duration": 2.61,
+      "bytes": 16245,
+      "mood": "Shocked, half laughing at the mistake.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "save",
+      "text": "الحارس طار… وطلّعها من الزنجور!",
+      "file": "save.mp3",
+      "duration": 3.2,
+      "bytes": 19701,
+      "mood": "Admiring, sharp rise on the save.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "near_miss",
+      "text": "كانت جون… وشمطها في السما!",
+      "file": "near_miss.mp3",
+      "duration": 2.45,
+      "bytes": 15381,
+      "mood": "Groan of frustration, disappointed.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "corner",
+      "text": "ركنية… واللي طويل يطلع قُدّام!",
+      "file": "corner.mp3",
+      "duration": 2.19,
+      "bytes": 13653,
+      "mood": "Alert and quick, pointing into the box.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "foul",
+      "text": "خطأ… ده مش كورة، ده عيطة!",
+      "file": "foul.mp3",
+      "duration": 2.52,
+      "bytes": 15597,
+      "mood": "Annoyed and sharp.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "yellow",
+      "text": "أصفر… خلي بالك يا واد، التاني أحمر!",
+      "file": "yellow.mp3",
+      "duration": 2.81,
+      "bytes": 17541,
+      "mood": "Warning tone, a bit scolding.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "red",
+      "text": "أحمر… وطلع بره الملعب!",
+      "file": "red.mp3",
+      "duration": 2.12,
+      "bytes": 13221,
+      "mood": "Final and stern, a beat of disapproval.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "penalty_awarded",
+      "text": "جزاء… الحكم شاور على النقطة!",
+      "file": "penalty_awarded.mp3",
+      "duration": 2.39,
+      "bytes": 14949,
+      "mood": "Sharp announcement with tension under it.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "penalty_scored",
+      "text": "من النقطة… ودخلت! جون يا أبوي!",
+      "file": "penalty_scored.mp3",
+      "duration": 3.53,
+      "bytes": 21861,
+      "mood": "Tension released into a short shout.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "penalty_missed",
+      "text": "يا خبر… ضيّع النقطة وهو لوحده!",
+      "file": "penalty_missed.mp3",
+      "duration": 2.97,
+      "bytes": 18405,
+      "mood": "Disgusted and disappointed.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "substitution",
+      "text": "تبديل يا أولاد… شدّ حيلك يا داخل!",
+      "file": "substitution.mp3",
+      "duration": 1.98,
+      "bytes": 12573,
+      "mood": "Brisk and encouraging.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "halftime",
+      "text": "الحكم صفّر… الشوط خلص، استراحة يا أولاد.",
+      "file": "halftime.mp3",
+      "duration": 3.78,
+      "bytes": 23373,
+      "mood": "Calm, catching breath.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "fulltime_win",
+      "text": "الحكم صفّر… والفوز لينا! الماتش خلص!",
+      "file": "fulltime_win.mp3",
+      "duration": 4.48,
+      "bytes": 27477,
+      "mood": "Triumphant and warm.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "fulltime_draw",
+      "text": "الحكم صفّر… تعادل، وكل واحد خد نقطة.",
+      "file": "fulltime_draw.mp3",
+      "duration": 3.44,
+      "bytes": 21213,
+      "mood": "Even and calm, a little resigned.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "fulltime_loss",
+      "text": "الحكم صفّر… خسرنا يا أولاد، والجاي أحسن.",
+      "file": "fulltime_loss.mp3",
+      "duration": 4.12,
+      "bytes": 25317,
+      "mood": "Heavy and disappointed but dignified.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "counter_attack",
+      "text": "هجمة مرتدة… ارمح يا واد، ارمح!",
+      "file": "counter_attack.mp3",
+      "duration": 2.85,
+      "bytes": 17757,
+      "mood": "Rising urgency, fast.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "offside",
+      "text": "تسلل… الراية اترفعت، والجون راح.",
+      "file": "offside.mp3",
+      "duration": 2.49,
+      "bytes": 15597,
+      "mood": "Flat and decisive.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "injury",
+      "text": "الواد وقع وماسك رجله… الجهاز الطبي نازل.",
+      "file": "injury.mp3",
+      "duration": 3.12,
+      "bytes": 19269,
+      "mood": "Concerned and quieter.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "crowd_boo",
+      "text": "الغفير ما عجبوش… اسمع الصفير ده!",
+      "file": "crowd_boo.mp3",
+      "duration": 2.44,
+      "bytes": 15165,
+      "mood": "Irritated, reacting to the crowd.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "crowd_cheer",
+      "text": "المدرجات ولعت… والغفير كله واقف بيشجّع!",
+      "file": "crowd_cheer.mp3",
+      "duration": 4.05,
+      "bytes": 24885,
+      "mood": "Big warm excitement.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "var_check",
+      "text": "استنوا… الفار بيتكلم في ودن الحكم.",
+      "file": "var_check.mp3",
+      "duration": 1.98,
+      "bytes": 12573,
+      "mood": "Hushed, waiting for the decision.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "derby_goal",
+      "text": "جون في ديربي البلد… والغفير كله طار!",
+      "file": "derby_goal.mp3",
+      "duration": 4.28,
+      "bytes": 26181,
+      "mood": "Huge local pride explosion.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "promotion",
+      "text": "مبروك يا صعيد… إحنا طلعنا!",
+      "file": "promotion.mp3",
+      "duration": 2.93,
+      "bytes": 18189,
+      "mood": "Joyful celebration.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "top_scorer",
+      "text": "الهدّاف بتاعنا… ما حدش زي الواد ده!",
+      "file": "top_scorer.mp3",
+      "duration": 3.16,
+      "bytes": 19485,
+      "mood": "Proud and playful.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "goal_disallowed",
+      "text": "استنى… الحكم لغى الجون، ملغي يا أبوي!",
+      "file": "goal_disallowed.mp3",
+      "duration": 2.88,
+      "bytes": 17757,
+      "mood": "Confused, then annoyed.",
+      "voice": "Algenib",
+      "language": "ar"
+    },
+    {
+      "key": "crowd_chant",
+      "text": "الطبل والمزمار شغالين… والزغرودة وصلت!",
+      "file": "crowd_chant.mp3",
+      "duration": 3.64,
+      "bytes": 22509,
+      "mood": "Warm, enjoying the atmosphere.",
+      "voice": "Algenib",
+      "language": "ar"
+    }
+  ]
+}

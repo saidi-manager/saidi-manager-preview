@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حالة الحفظ — قراءة فقط</title>
+<style>
+ body{margin:0;padding:18px;background:#0b1220;color:#e8eefc;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+ h1{font-size:17px;margin:0 0 4px}
+ .sub{font-size:12px;color:#93a4bf;margin-bottom:14px}
+ .card{background:#131c2e;border:1px solid #22314b;border-radius:14px;padding:14px;margin-bottom:12px}
+ .card h2{font-size:13px;color:#9fb3d1;margin:0 0 10px;font-weight:800}
+ .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #22314b;font-size:14px}
+ .row:last-child{border-bottom:0}
+ .k{color:#93a4bf;font-size:12.5px}
+ .v{font-weight:900;font-size:15px}
+ .ok{color:#22c55e}.bad{color:#ef4444}.warn{color:#eab308}
+ .big{font-size:20px;font-weight:900}
+ pre{white-space:pre-wrap;word-break:break-all;font-size:11px;color:#8fa3c0;margin:6px 0 0}
+</style>
+</head>
+<body>
+<h1>حالة الحفظ على هذا الجهاز</h1>
+<div class="sub">قراءة فقط — الصفحة دي مش بتكتب أي حاجة على الجهاز ولا على السيرفر.</div>
+<div id="out"><div class="card">بيقرأ...</div></div>
+<script>
+(function(){
+  function L(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function J(k){try{var v=L(k);return v?JSON.parse(v):null}catch(e){return null}}
+  function esc(s){return String(s==null?'':s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+  function isScored(m){
+    if(!m)return false;
+    var s=m.score;
+    if(Array.isArray(s))return s.length>1&&isFinite(Number(s[0]))&&isFinite(Number(s[1]));
+    if(s&&typeof s==='object'){var a=Number(s.home!=null?s.home:s.h),b=Number(s.away!=null?s.away:s.a);if(isFinite(a)&&isFinite(b))return true;}
+    else{var t=String(s==null?'':s).trim();if(t&&t!=='- vs -'){var p=t.split(/\s*[-\u2013:]\s*/);if(p.length>1&&/^\d+$/.test(p[0])&&/^\d+$/.test(p[1]))return true;}}
+    return !!m.settledAt;
+  }
+  function played(a){var n=0;(Array.isArray(a)?a:[]).forEach(function(m){if(isScored(m))n++});return n}
+  function settledCount(c){try{var m=c&&c.settled;if(!m)return 0;return Array.isArray(m)?m.length:Object.keys(m).length}catch(e){return 0}}
+  function card(title,rows){return '<div class="card"><h2>'+title+'</h2>'+rows.map(function(r){return '<div class="row"><span class="k">'+esc(r[0])+'</span><span class="v '+(r[2]||'')+'">'+esc(r[1])+'</span></div>'}).join('')+'</div>'}
+  var out=[];
+  var u=J('saidi_curr_user_v13'), club=J('saidi_club_data_v13'), career=J('saidi_career_v1');
+  var owner=L('saidi_state_owner_v1')||'';
+  var sched=J('saidi_league_sched_v15')||[];
+  var cup=J('saidi_cup_sched_v14')||[];
+  var store=J('saidi_league_fixtures_v2');
+  var st=J('saidi_standings_by_acct_v1')||{};
+  var clubs=J('saidi_clubs_by_acct_v1')||{};
+  var pSched=played(sched), pCup=played(cup), pStore=played(store&&store.fixtures), pSettled=settledCount(career);
+  out.push(card('مين مسجّل دلوقتي',[
+    ['الإيميل', (u&&u.email)||'—'],
+    ['مالك الحالة', owner||'—', owner&&owner.indexOf('@')>0?'ok':'warn'],
+    ['وضع ضيف', L('saidi_local_only_v1')==='1'?'أيوه':'لأ'],
+    ['النادي', (club&&club.name)||'—'],
+    ['الميزانية', (club&&club.budget)!=null?Number(club.budget).toLocaleString('en-US'):'—'],
+    ['آخر وقت سحابي معروف', L('saidi_career_seen_ms_v1')||'—']
+  ]));
+  out.push(card('الجدول والنتايج',[
+    ['ماتشات محسومة في الجدول', pSched, pSched>0?'ok':'bad'],
+    ['ماتشات محسومة في الكأس', pCup],
+    ['ماتشات محسومة في الستور v2', pStore],
+    ['نتايج محفوظة في الـcareer (settled)', pSettled, pSettled>0?'ok':'bad'],
+    ['كل الماتشات اللي العدّاد بيشوفها', Math.max(pSched,pStore,pSettled)+pCup, (Math.max(pSched,pStore,pSettled)+pCup)>0?'ok':'bad']
+  ]));
+  var rows=Array.isArray(st[owner])?st[owner]:[];
+  if(rows.length){
+    var top=rows.slice(0,4).map(function(r){return (r&&(r.name||r.key))+' ('+(r&&r.pts)+')'}).join(' · ');
+    out.push(card('ترتيب حسابك الحالي',[['عدد الفرق',rows.length],['أول 4',top]]));
+  } else out.push(card('ترتيب حسابك الحالي',[['مفيش ترتيب محفوظ للمالك ده','—','bad']]));
+  var accs=Object.keys(clubs).concat(Object.keys(st).filter(function(k){return Object.keys(clubs).indexOf(k)<0}));
+  if(accs.length){
+    out.push(card('حسابات على الجهاز',accs.map(function(a){
+      var c=clubs[a]||{};var sr=Array.isArray(st[a])?st[a].length:0;
+      return [a, (c.name||'—')+' · ميزانية '+(c.budget!=null?Number(c.budget).toLocaleString('en-US'):'—')+' · ترتيب '+sr];
+    })));
+  }
+  var cerr=J('saidi_cloud_err_v1'), clink=J('saidi_cloud_link_v1'), reads=J('saidi_reads_day_v1');
+  out.push(card('حالة الاتصال بالسحابة',[
+    ['آخر خطأ من فايرستور', cerr?(String(cerr.code||'')+' — '+String(cerr.message||'').slice(0,90)):'مفيش مسجّل',''+(cerr?'bad':'ok')],
+    ['وقت آخر خطأ', cerr&&cerr.at?new Date(cerr.at).toLocaleString('ar-EG'):'—'],
+    ['المسار', (cerr&&cerr.path)||'—'],
+    ['مستمعين فاشلين', clink?(String(clink.failing)+' من '+String(clink.total)):'—', clink&&clink.failing?'bad':'ok'],
+    ['مرات إعادة الاشتراك', clink?(clink.resub||0):'—'],
+    ['قراءات النهاردة (عدّاد التطبيق)', reads&&reads.n!=null?String(reads.n):'—', reads&&Number(reads.n)>=35000?'bad':''],
+    ['سقف القراءات', '35000']
+  ]));
+  var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('saidi')===0)ks.push(k+' — '+(L(k)||'').length+' حرف')}
+  out.push('<div class="card"><h2>كل مفاتيح اللعبة على الجهاز ('+ks.length+')</h2><pre>'+esc(ks.join('\n')||'مفيش')+'</pre></div>');
+  document.getElementById('out').innerHTML=out.join('');
+})();
+</script>
+</body>
+</html>
