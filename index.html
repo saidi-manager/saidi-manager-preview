@@ -7038,7 +7038,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=519,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=520,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -16449,68 +16449,57 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 <style id="saidi-end-strip-1">/* SAIDI-END-STRIP-1 */
 body:has(#saidi-end-layer) #saidi-ev-strip{display:none !important}
 </style>
-<script id="saidi-cloud-off-518">
-/* ===== SAIDI-CLOUD-OFF-518 =====
-   مفتاح واحد للسحابة: window.SAIDI_CLOUD
-   0 = اللعبة على الجهاز بس: مفيش مستمعين، مفيش قراءة، مفيش كتابة، ومفيش شريط اتصال.
-   1 = السحابة ترجع زي ما كانت.
-   حارس هوية النادي (SAIDI-CLUB-GUARD-518) في saidi-write-guard-515 بيفضل موجود ومستني.
-   البيلد ده ما بيمسحش أي مفتاح محلي وما بيغيّرش شكل الحفظ. */
+<script id="saidi-cloud-off-520">
+/* ===== SAIDI-CLOUD-OFF-520 =====
+   الحصار على الحفظ الشخصي بس (career_saves):
+   SAIDI_CLOUD=0 → صفر مستمعين وصفر كتابة على career_saves.
+   الدوري المشترك (leagues_hierarchy / sl_* / public_profiles) شغال عادي بـ SAIDI_SL.
+   صفر لمس لأي مفتاح محلي، وصفر تغيير في شكل الحفظ. */
 (function () {
-  if (window.__SAIDI_CLOUD_OFF_518) return;
-  window.__SAIDI_CLOUD_OFF_518 = 'v1';
+  if (window.__SAIDI_CLOUD_OFF_520) return;
+  window.__SAIDI_CLOUD_OFF_520 = 'v1';
   if (typeof window.SAIDI_CLOUD !== 'number') window.SAIDI_CLOUD = 0;
+  if (typeof window.SAIDI_SL !== 'number') window.SAIDI_SL = 1;
   function off() { return window.SAIDI_CLOUD === 0; }
+  function isCareer(p) { return String(p || '').indexOf('career_saves') === 0; }
+  function pathOf(o) { try { return String(o && (o.path || (o.ref && o.ref.path) || (o._key && o._key.path) || '') ); } catch (e) { return ''; } }
   function noopUnsub() { return function () {}; }
+  function fakeSnap() { return { exists: false, id: '', data: function () { return null; }, get: function () { return null; }, metadata: { fromCache: true } }; }
   function dropChip() {
     try { var c = document.getElementById('saidi-cloud-chip'); if (c && c.parentNode) c.parentNode.removeChild(c); } catch (e) {}
     try { if (document.body) document.body.classList.remove('saidi-cloud-on'); } catch (e) {}
   }
-  function fakeTx() {
-    return { get: function () { return Promise.resolve({ exists: false, id: '', data: function () { return null; } }); },
-             set: function () {}, update: function () {}, delete: function () {} };
-  }
-  function patchInstance(db) {
-    try {
-      db.runTransaction = function (fn) { return Promise.resolve().then(function () { return typeof fn === 'function' ? fn(fakeTx()) : undefined; }); };
-      db.batch = function () { return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; };
-    } catch (e) {}
-    return db;
+  function wrapProto(proto, name, make) {
+    if (!proto || typeof proto[name] !== 'function' || proto['__saidiC520_' + name]) return;
+    var orig = proto[name];
+    proto[name] = make(orig);
+    proto['__saidiC520_' + name] = 1;
   }
   function install() {
     if (!off()) return true;
     dropChip();
     try {
-      var FB = window.firebase;
-      if (!FB || !FB.firestore) return false;
-      var F = FB.firestore;
+      var F = window.firebase && window.firebase.firestore;
+      if (!F) return false;
       var DR = F.DocumentReference && F.DocumentReference.prototype;
       var Q = F.Query && F.Query.prototype;
       var CR = F.CollectionReference && F.CollectionReference.prototype;
-      var FS = F.Firestore && F.Firestore.prototype;
-      var WB = F.WriteBatch && F.WriteBatch.prototype;
-      if (DR) {
-        DR.onSnapshot = noopUnsub;
-        DR.set = function () { return Promise.resolve('local-only'); };
-        DR.update = function () { return Promise.resolve('local-only'); };
-        DR.delete = function () { return Promise.resolve('local-only'); };
-        DR.get = function () { return Promise.resolve({ exists: false, id: '', data: function () { return null; }, get: function () { return null; } }); };
+      var TR = F.Transaction && F.Transaction.prototype;
+
+      wrapProto(DR, 'onSnapshot', function (orig) { return function () { if (isCareer(pathOf(this))) return noopUnsub(); return orig.apply(this, arguments); }; });
+      wrapProto(Q, 'onSnapshot', function (orig) { return function () { if (isCareer(pathOf(this))) return noopUnsub(); return orig.apply(this, arguments); }; });
+      wrapProto(DR, 'set', function (orig) { return function () { if (isCareer(pathOf(this))) return Promise.resolve('personal-cloud-off'); return orig.apply(this, arguments); }; });
+      wrapProto(DR, 'update', function (orig) { return function () { if (isCareer(pathOf(this))) return Promise.resolve('personal-cloud-off'); return orig.apply(this, arguments); }; });
+      wrapProto(DR, 'delete', function (orig) { return function () { if (isCareer(pathOf(this))) return Promise.resolve('personal-cloud-off'); return orig.apply(this, arguments); }; });
+      wrapProto(DR, 'get', function (orig) { return function () { if (isCareer(pathOf(this))) return Promise.resolve(fakeSnap()); return orig.apply(this, arguments); }; });
+      wrapProto(CR, 'add', function (orig) { return function () { if (isCareer(pathOf(this))) return Promise.resolve({ id: 'personal-cloud-off' }); return orig.apply(this, arguments); }; });
+      if (TR) {
+        wrapProto(TR, 'get', function (orig) { return function (ref) { if (isCareer(pathOf(ref))) return Promise.resolve(fakeSnap()); return orig.apply(this, arguments); }; });
+        wrapProto(TR, 'set', function (orig) { return function (ref) { if (isCareer(pathOf(ref))) return this; return orig.apply(this, arguments); }; });
+        wrapProto(TR, 'update', function (orig) { return function (ref) { if (isCareer(pathOf(ref))) return this; return orig.apply(this, arguments); }; });
+        wrapProto(TR, 'delete', function (orig) { return function (ref) { if (isCareer(pathOf(ref))) return this; return orig.apply(this, arguments); }; });
       }
-      if (Q) Q.onSnapshot = noopUnsub;
-      if (CR) { CR.onSnapshot = noopUnsub; CR.add = function () { return Promise.resolve({ id: 'local-only' }); }; }
-      if (WB) WB.commit = function () { return Promise.resolve(); };
-      if (FS) {
-        FS.runTransaction = function (fn) { return Promise.resolve().then(function () { return typeof fn === 'function' ? fn(fakeTx()) : undefined; }); };
-        FS.batch = function () { return { set: function () {}, update: function () {}, delete: function () {}, commit: function () { return Promise.resolve(); } }; };
-      }
-      if (typeof F === 'function' && !F.__saidiOffWrap) {
-        var origFs = F;
-        var wrapped = function () { return patchInstance(origFs.apply(this, arguments)); };
-        for (var k in origFs) { try { if (Object.prototype.hasOwnProperty.call(origFs, k)) wrapped[k] = origFs[k]; } catch (e) {} }
-        wrapped.__saidiOffWrap = 1;
-        try { window.firebase.firestore = wrapped; } catch (e) {}
-      }
-      try { if (window.__saidiCloudLink) { window.__saidiCloudLink.offline = false; window.__saidiCloudLink.failing = 0; window.__saidiCloudLink.total = 0; } } catch (e) {}
+      try { if (window.__saidiCloudLink) { window.__saidiCloudLink.offline = false; window.__saidiCloudLink.failing = 0; } } catch (e) {}
       return true;
     } catch (e) { return false; }
   }
@@ -16519,6 +16508,7 @@ body:has(#saidi-end-layer) #saidi-ev-strip{display:none !important}
   try { var mo = new MutationObserver(function () { if (off()) dropChip(); }); mo.observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
 })();
 </script>
+
 <script id="saidi-safe-save-519">
 /* ===== SAIDI-SAFE-SAVE-519 =====
    حفظ آمن بلا فقدان:
