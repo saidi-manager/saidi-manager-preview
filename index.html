@@ -3714,10 +3714,12 @@ html:has(#dd-banner) body.sm-nav-open #sm-nav-x{top:calc(10px + var(--dd-h, 52px
 </style>
 
 <style id="saidi-591-css">/*SAIDI-591-CSS*/
-/* الشريط العلوي (sm-topbar) كان sticky top-0 فكان البانر بيغطي الجرس وكبسولة الميزانية.
-   بنزّله بقيمة ارتفاع البار (--dd-h) اللي بيتقاس من البانر نفسه. مفيش أي تغيير في الشكل التاني. */
-html:has(#dd-banner) body.dd-shift .sm-topbar{top:var(--dd-h,0px)!important}
-html:has(#dd-banner) body.dd-shift .sm-topbar{z-index:49!important}
+/* SAIDI-591F: 591e كانت بتنزّل الهيدر لتحت من غير ما تحجز مكانه في التدفّق، فزر
+   «العب أول ماتش دلوقتي» بقى مدفون تحته. الحل: نحجز مساحة البانر مرّة واحدة في تدفّق
+   الصفحة، فوق المساحة اللي التطبيق بيحجزها أصلًا للهيدر (--header-h). الهيدر نفسه
+   position:fixed من CSS التطبيق ومش بنلمسه، بس بينزل تحت البانر بـtop:var(--dd-h). */
+html:has(#dd-banner) body.dd-shift{padding-top:calc(var(--header-h,109px) + var(--dd-h,0px))!important}
+html:has(#dd-banner) body.dd-shift .sm-topbar{top:var(--dd-h,0px)!important;z-index:49!important}
 </style>
 
 <script id="saidi-591-migrate">/*SAIDI-591-MIGRATE*/
