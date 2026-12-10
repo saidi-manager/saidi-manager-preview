@@ -9676,7 +9676,7 @@ try{(function(){
       var o=DP[m]; if(!o) return;
       DP[m]=function(a,b){
         try{ var p=String(this.path||'');
-          if(off() && p.indexOf('career_saves/')===0){
+          if(false && off() && p.indexOf('career_saves/')===0){/* SAIDI-NOFAKE-607 */
             N.offlineWrites++;
             if(m==='delete') qput(p,{kind:'delete',ts:Date.now()});
             else qput(p,{kind:'set',data:a,opts:(m==='set'?(b||{merge:true}):{merge:true}),ts:Date.now()});
@@ -9691,7 +9691,7 @@ try{(function(){
     if(FT&&FT.runTransaction){
       var ort=FT.runTransaction;
       FT.runTransaction=function(fn){
-        if(!off()) return ort.apply(this,arguments);
+        if(true||!off()) return ort.apply(this,arguments);/* SAIDI-NOFAKE-607 */
         N.offlineTx++;
         var fake={
           get:function(ref){ try{ var p=String(ref&&ref.path||''); if(p.indexOf('career_saves/')===0) return Promise.resolve(localSnap(p)); }catch(e){}
@@ -10509,7 +10509,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=606,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=607,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -22849,7 +22849,7 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
 <script id="saidi-arm600">/* SAIDI-ARM-600: hard write block, re-armed on unload */
 (function(){var MARK="__block600";
  function hard(tag){return function(){try{var G=window.__SAIDI_GUARD_594;if(G){G.blockedWrites=(G.blockedWrites||0)+1;G.rawBlocked=G.rawBlocked||[];G.rawBlocked.push("600:"+String((this&&this.path)||tag)+" @"+Date.now());}}catch(e){}return Promise.resolve({readonly:true});};}
- function arm(){try{window.__SAIDI_WRITE_BLOCK_594=false;var F=window.firebase&&window.firebase.firestore;if(!F)return false;
+ function arm(){try{return false;/* SAIDI-NOARM-607 */window.__SAIDI_WRITE_BLOCK_594=false;var F=window.firebase&&window.firebase.firestore;if(!F)return false;
   var T=[[F.DocumentReference&&F.DocumentReference.prototype,["set","update","delete"]],[F.WriteBatch&&F.WriteBatch.prototype,["set","update","delete","commit"]],[F.Transaction&&F.Transaction.prototype,["set","update","delete"]],[F.CollectionReference&&F.CollectionReference.prototype,["add"]]];
   for(var i=0;i<T.length;i++){var p=T[i][0],ms=T[i][1];if(!p)continue;for(var j=0;j<ms.length;j++){var m=ms[j];if(typeof p[m]!=="function")continue;if(p[m][MARK])continue;var w=hard(i+"."+m);w[MARK]=1;p[m]=w;}}
   return true;}catch(e){return false;}}
