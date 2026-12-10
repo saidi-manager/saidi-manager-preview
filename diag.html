@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تشخيص الحفظ — SAIDI</title>
+<style>
+  body{margin:0;background:#0b1a12;color:#e9f5ec;font-family:system-ui,Tahoma,sans-serif;font-size:16px;line-height:1.9}
+  .wrap{max-width:760px;margin:0 auto;padding:18px 14px 40px}
+  h1{font-size:20px;color:#f0d27a;margin:6px 0 14px}
+  button{font-size:16px;padding:11px 18px;border-radius:12px;border:0;font-weight:700;cursor:pointer}
+  #go{background:#f0d27a;color:#0b1a12}
+  #copy,#again{background:#1f3a2a;color:#e9f5ec;border:1px solid #2f6b45;margin-inline-start:8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+  .kv{border-bottom:1px solid #1f3a2a;padding:5px 0;word-break:break-all}
+  .k{color:#8fd0a5}
+  .v{color:#fff}
+  .err{color:#fca5a5;background:#2a1010;border:1px solid #7f1d1d;border-radius:10px;padding:10px;margin-top:10px;white-space:pre-wrap}
+  .ok{color:#86efac}
+  .muted{color:#7f9b83;font-size:13px}
+  #out{margin-top:8px;color:#8fd0a5;font-size:13px}
+  pre{background:#0f2f20;border:1px solid #2f6b45;border-radius:10px;padding:10px;overflow:auto;font-size:12px;direction:ltr;text-align:left;max-height:280px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>تشخيص الحفظ — قراءة فقط</h1>
+  <div class="muted">الصفحة دي بتقرا مستند حفظك مرة واحدة وبتطبع اللي فيه. مفيش أي كتابة خالص.</div>
+  <div class="row">
+    <button id="go">سجّل بجوجل</button>
+    <button id="copy" style="display:none">انسخ JSON كامل</button>
+    <button id="again" style="display:none">اقرا تاني</button>
+  </div>
+  <div id="status" class="muted">مستني تسجيل الدخول…</div>
+  <div id="data"></div>
+  <div id="out"></div>
+  <pre id="raw" style="display:none"></pre>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  var CFG = {
+    apiKey: "AIzaSyDzewnk9up9ZhUw-me00FXQWJfFdpmtc0w",
+    authDomain: "saidi-manager-pro.firebaseapp.com",
+    projectId: "saidi-manager-pro",
+    storageBucket: "saidi-manager-pro.firebasestorage.app",
+    messagingSenderId: "1075138274312",
+    appId: "1:1075138274312:web:2488ebe8618515f65c5dbd"
+  };
+  firebase.initializeApp(CFG);
+  var auth = firebase.auth();
+  var db = firebase.firestore();
+  try { db.enablePersistence({ synchronizeTabs: false }).catch(function () {}); } catch (e) {}
+
+  var S = { last: null };
+
+  function keyOf(email) {
+    return String(email || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+  }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+    });
+  }
+  function row(k, v) {
+    return '<div class="kv"><span class="k">' + esc(k) + ':</span> <span class="v">' + esc(v) + '</span></div>';
+  }
+  function show(html) { document.getElementById('data').innerHTML = html; }
+  function status(t, cls) {
+    var el = document.getElementById('status');
+    el.className = cls || 'muted';
+    el.textContent = t;
+  }
+
+  function render(email, key, snap, err) {
+    var html = '';
+    html += row('email', email || '—');
+    html += row('key', key || '—');
+    if (err) {
+      html += '<div class="err">القراءة فشلت\ncode: ' + esc(err.code || '—') + '\nmessage: ' + esc(err.message || String(err)) + '</div>';
+      show(html);
+      status('فشل القراءة — شوف الكود فوق', 'err');
+      return;
+    }
+    if (!snap || !snap.exists) {
+      html += row('المستند', 'مش موجود (رد ناجح من السيرفر)');
+      html += row('fromCache', snap && snap.metadata ? String(snap.metadata.fromCache) : '—');
+      show(html);
+      status('المستند مش موجود', 'err');
+      return;
+    }
+    var d = snap.data() || {};
+    var club = d.club || {};
+    var squad = Array.isArray(club.squad) ? club.squad : (Array.isArray(d.squad) ? d.squad : null);
+    var matches = Array.isArray(d.matches) ? d.matches : (Array.isArray(d.results) ? d.results : null);
+    var keys = Object.keys(d);
+    html += row('المستند', 'موجود ✓');
+    html += row('club.name', club.name || d.clubName || '—');
+    html += row('clubId', d.clubId || club.id || '—');
+    html += row('عدد اللاعبين', squad ? squad.length : '—');
+    html += row('عدد الماتشات', matches ? matches.length : '—');
+    html += row('savedAtMs', d.savedAtMs || d.savedAt || '—');
+    html += row('seasonNo', d.seasonNo || d.season || '—');
+    html += row('fromCache', snap.metadata ? String(snap.metadata.fromCache) : '—');
+    html += row('عدد المفاتيح', keys.length);
+    html += row('كل المفاتيح', keys.join(' · '));
+    html += row('أول ٣٠ مفتاح', keys.slice(0, 30).join(' · '));
+    show(html);
+    status('القراءة نجحت', 'ok');
+    document.getElementById('copy').style.display = '';
+    document.getElementById('raw').style.display = '';
+    document.getElementById('raw').textContent = JSON.stringify({
+      email: email, key: key, exists: true, keys: keys, data: d
+    }, null, 1);
+    S.last = { email: email, key: key, exists: true, keys: keys, data: d };
+  }
+
+  function readOnce(user) {
+    var email = String(user.email || '').toLowerCase();
+    var key = keyOf(email);
+    status('بقرا career_saves/' + key + ' …');
+    db.collection('career_saves').doc(key).get({ source: 'server' })
+      .then(function (snap) { render(email, key, snap, null); })
+      .catch(function (err) { render(email, key, null, err); });
+  }
+
+  document.getElementById('go').addEventListener('click', function () {
+    var provider = new firebase.auth.GoogleAuthProvider();
+    auth.signInWithPopup(provider).catch(function (e) {
+      status('تسجيل الدخول فشل: ' + (e.code || e.message), 'err');
+    });
+  });
+
+  auth.onAuthStateChanged(function (u) {
+    if (u && u.email) {
+      document.getElementById('go').style.display = 'none';
+      document.getElementById('again').style.display = '';
+      readOnce(u);
+    } else {
+      status('مستني تسجيل الدخول…');
+    }
+  });
+
+  document.getElementById('again').addEventListener('click', function () {
+    var u = auth.currentUser;
+    if (u) readOnce(u);
+  });
+
+  document.getElementById('copy').addEventListener('click', function () {
+    var txt = JSON.stringify(S.last, null, 1);
+    try {
+      navigator.clipboard.writeText(txt);
+      document.getElementById('out').textContent = 'اتنسخ ✓';
+    } catch (e) {
+      document.getElementById('out').textContent = 'النسخ مش متاح — انسخ من الصندوق تحت';
+    }
+  });
+})();
+</script>
+</body>
+</html>
