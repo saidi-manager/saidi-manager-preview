@@ -7670,7 +7670,7 @@ body.sm-fab-peek #sm-nav-fab{opacity:.95!important}
 })();
 </script>
 <script id="saidi-guard-594">
-try{var _q594=String((window.location&&window.location.search)||'');if(/[?&]failread=1/.test(_q594))window.__SAIDI_FAILREAD_594=true;if(/[?&]readok=1/.test(_q594))window.__SAIDI_READOK_594=true;}catch(_q594e){}
+window.__SAIDI_FAILREAD_595=/[?&]failread=1/.test(String((window.location&&window.location.search)||''));window.__SAIDI_READOK_595=/[?&]readok=1/.test(String((window.location&&window.location.search)||''));try{if(window.__SAIDI_FAILREAD_595)window.__SAIDI_FAILREAD_594=true;if(window.__SAIDI_READOK_595)window.__SAIDI_READOK_594=true;}catch(_q594e){}
 
 /* ===== SAIDI-GUARD-594 — الفشل يوقف، مش يعدّي كأنه مستخدم جديد =====
    المشكلة: قراية الهوية من career_saves/<key> لو فشلت (permission-denied / شبكة /
@@ -7952,6 +7952,23 @@ try{var _q594=String((window.location&&window.location.search)||'');if(/[?&]fail
     } catch (e) { return false; }
   };
 })();
+
+/* ===== SAIDI-LOCK-595: القفل يتعاد كل ٢٥٠ مللي لحد ما يمسك فعلاً ===== */
+try{
+  var __iv595=setInterval(function(){
+    try{
+      var FS=window.firebase&&window.firebase.firestore;
+      if(!FS||!FS.DocumentReference) return;
+      if(!G.locked){
+        G.locked=0;
+        G.locked+=lockProto(FS.DocumentReference.prototype,['set','update','delete']);
+        G.locked+=lockProto(FS.WriteBatch&&FS.WriteBatch.prototype,['set','update','delete','commit']);
+        G.locked+=lockProto(FS.Transaction&&FS.Transaction.prototype,['set','update','delete']);
+      }
+      if(G.locked>0){ try{clearInterval(__iv595);}catch(_c){} window.__SAIDI_LOCKED_595=G.locked; }
+    }catch(_e){}
+  },250);
+}catch(_e595){}
 </script>
 <script id="saidi-static">
 /* saidi-static: يخدم البيانات الثابتة من data/static.json (GitHub Pages = صفر
