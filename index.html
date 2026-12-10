@@ -2844,7 +2844,15 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
     if (window.__SAIDI_WRITE_GUARD && String(window.__SAIDI_WRITE_GUARD.readUser || '') !== em && !(window.__SAIDI_WRITE_GUARD.readOk)) return Promise.resolve(false);
     return d.collection(COL_PRES).doc(k).set({
       key: k, email: em, uid: myUid(), name: myName(), club: myClub(), lastSeenMs: now()
-    }, { merge: true }).then(function () { return true; }).catch(function () { return false; });
+    }, { merge: true }).then(function () { return true; }).catch(function (err) {
+      /* SAIDI-591: نبضة الرصد رفضت — بنسجل الكود بدل ما نبلعه */
+      try {
+        var c = String((err && (err.code || err.message)) || 'unknown');
+        window.__saidi590Denies = (window.__saidi590Denies || 0) + 1;
+        console.warn('[saidi-591] DENIED presence-beat | ' + c + ' | denies=' + window.__saidi590Denies);
+      } catch (e) {}
+      return false;
+    });
   }
   function startHeartbeat() {
     if (hbTimer) return;
@@ -2925,7 +2933,15 @@ button.sa-rank-tab.sa-rank-tab-off{background:#123a26!important;border:1px solid
           });
           out.sort(function (a, b) { return Number(b.createdAt || 0) - Number(a.createdAt || 0); });
           cb && cb(out);
-        }, function () { cb && cb([]); });
+        }, function (err) {
+          /* SAIDI-591: الرفض بيتسجل بكوده — الحالة الفاضية للاعب تفضل زي ما هي */
+          try {
+            var c = String((err && (err.code || err.message)) || 'unknown');
+            window.__saidi590Denies = (window.__saidi590Denies || 0) + 1;
+            console.warn('[saidi-591] DENIED inbox | ' + c + ' | denies=' + window.__saidi590Denies);
+          } catch (e) {}
+          cb && cb([]);
+        });
     } catch (e) { cb && cb([]); return function () {}; }
   }
   function accept(req) {
@@ -7939,6 +7955,14 @@ try{(function(){
       if (key !== 'friend_requests' && key !== 'presence') return false;
       var code = String((err && (err.code || err.message)) || '');
       if (code.indexOf('permission-denied') < 0 && code.indexOf('not-found') < 0) return false;
+      /* SAIDI-591: not-found = الكولكشن مش موجود (حالة فاضية صح) · permission-denied = ممنوع
+         تقرا بيانات ممكن تكون موجودة. الحالة الهادية للاعب زي ما هي، بس الرفض بيتسجل. */
+      try {
+        if (code.indexOf('permission-denied') >= 0) {
+          window.__saidi590Denies = (window.__saidi590Denies || 0) + 1;
+          console.warn('[saidi-591] DENIED ' + key + ' | ' + code + ' | denies=' + window.__saidi590Denies);
+        }
+      } catch (e) {}
       window.__saidi590Friends = { state: 'off', code: code, at: Date.now() };
       try { if (window.__saidi590Note) window.__saidi590Note('listen', key, err); } catch (e) {}
       if (typeof okCb === 'function') { try { okCb(fakeSnap589({ docs: [] })); } catch (e) {} }
