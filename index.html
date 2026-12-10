@@ -8185,7 +8185,7 @@ try{var _q594=String((window.location&&window.location.search)||'');if(/[?&]fail
       var fs = window.firebase.firestore();
       fs.collection('career_saves').doc(key).get({ source: 'server' }).then(function (sn) { try { if (window.__SAIDI_FAILREAD_594 && !window.__SAIDI_READOK_594) return; } catch (_fr2) {}
         try {
-          if (sn && sn.exists) { var d = sn.data() || {}; if (d.club && clean(d.club.name)) { adopt(d, email); try { window.__SAIDI_ID_CLOUD_594 && window.__SAIDI_ID_CLOUD_594(d.club.name, d.clubId || ''); } catch (_gc) {} } try { window.__SAIDI_ID_OK_594 && window.__SAIDI_ID_OK_594(email); } catch (_gk) {} } else { try { window.__SAIDI_ID_MISSING_594 && window.__SAIDI_ID_MISSING_594(email); } catch (_gm) {} }
+          if (sn && sn.exists) { var d = sn.data() || {}; try { window.__SAIDI_DOC_595 = d; window.__SAIDI_DOCKEY_595 = key; window.__SAIDI_DOCEMAIL_595 = email; window.__SAIDI_DOCAT_595 = Date.now(); } catch (_d595) {} if (d.club && clean(d.club.name)) { adopt(d, email); try { window.__SAIDI_ID_CLOUD_594 && window.__SAIDI_ID_CLOUD_594(d.club.name, d.clubId || ''); } catch (_gc) {} } try { window.__SAIDI_ID_OK_594 && window.__SAIDI_ID_OK_594(email); } catch (_gk) {} } else { try { window.__SAIDI_ID_MISSING_594 && window.__SAIDI_ID_MISSING_594(email); } catch (_gm) {} }
         } catch (e1) {}
         window.__saidiIdentity592Ready = true;
       }, function (err) {
@@ -10393,7 +10393,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=594,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=595,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -22601,6 +22601,74 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
   }
   if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(boot, 900);
   else document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 900); });
+})();
+</script>
+
+<script id="saidi-diag-595">
+/* ===== SAIDI-DIAG-595 — بانل تشخيص يفتح بـ ?diag=1 (قراءة فقط) ===== */
+(function(){
+  try{
+    var q=String((window.location&&window.location.search)||'');
+    if(!/[?&]diag=1/.test(q)) return;
+  }catch(e){ return; }
+  function keyOf595(email){
+    try{ if(window.keyOf) return window.keyOf(email); }catch(e){}
+    try{ if(typeof keyOf==='function') return keyOf(email); }catch(e){}
+    return String(email||'').toLowerCase().replace(/[^a-z0-9]/g,'_');
+  }
+  function ls(k){ try{ var v=localStorage.getItem(k); return v===null?'—':String(v).slice(0,80); }catch(e){ return 'err'; } }
+  function build595(){
+    var d=window.__SAIDI_DOC_595||null;
+    var email=window.__SAIDI_DOCEMAIL_595||((window.fbAuth&&window.fbAuth.currentUser&&window.fbAuth.currentUser.email)||'');
+    var o={};
+    o['الحالة'] = window.__saidiIdentity592Ready===true?'القراية نجحت':(window.__saidiIdentity592Ready===false?'القراية فشلت':'لسه');
+    o['key'] = window.__SAIDI_DOCKEY_595 || keyOf595(email) || '—';
+    o['email'] = email || '—';
+    o['المستند موجود'] = d? 'أيوه' : 'لأ / لسه مقراش';
+    if(d){
+      var club=d.club||{};
+      o['club.name'] = club.name || d.clubName || '—';
+      o['clubId'] = String(d.clubId||club.id||'—');
+      o['عدد اللاعبين'] = Array.isArray(club.squad)? club.squad.length : (Array.isArray(d.squad)? d.squad.length : '—');
+      o['savedAtMs'] = String(d.savedAtMs||d.savedAt||d.updatedAtMs||'—');
+      o['عدد الماتشات'] = Array.isArray(d.matches)? d.matches.length : (Array.isArray(d.results)? d.results.length : '—');
+      o['seasonNo'] = String(d.seasonNo||d.season||'—');
+      o['أول ٢٠ مفتاح'] = Object.keys(d).slice(0,20).join(' · ');
+    }
+    o['saidi_curr_user_v13'] = ls('saidi_curr_user_v13');
+    o['saidi_state_owner_v1'] = ls('saidi_state_owner_v1');
+    o['saidi_local_only_v1'] = ls('saidi_local_only_v1');
+    o['keyOf(email)'] = keyOf595(email)||'—';
+    o['قفل الكتابة'] = window.__SAIDI_WRITE_BLOCK_594===true?'مقفول':'مفتوح!';
+    return {rows:o, raw:d?{keys:Object.keys(d).slice(0,20),clubName:(d.club||{}).name||'',clubId:d.clubId||''}:null};
+  }
+  function render595(){
+    var b=build595(), rows=b.rows;
+    var host=document.getElementById('saidi-diag-595-host');
+    if(!host){
+      host=document.createElement('div'); host.id='saidi-diag-595-host';
+      host.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#0b1a12;color:#e9f5ec;overflow:auto;padding:14px 12px;font-family:ui-monospace,Menlo,monospace;direction:rtl;text-align:right';
+      document.body.appendChild(host);
+    }
+    var html='<div style="font-size:17px;font-weight:700;margin-bottom:8px;color:#f0d27a">تشخيص الحفظ — بيلد ٥٩٥</div>';
+    Object.keys(rows).forEach(function(k){
+      html+='<div style="font-size:15px;line-height:1.9;border-bottom:1px solid #1f3a2a;padding:3px 0"><span style="color:#8fd0a5">'+k+':</span> <span style="color:#fff;word-break:break-all">'+String(rows[k])+'</span></div>';
+    });
+    html+='<div style="margin-top:14px;display:flex;gap:8px"><button id="saidi-diag-595-copy" style="font-size:15px;padding:9px 16px;border-radius:10px;background:#f0d27a;color:#0b1a12;border:0;font-weight:700">انسخ JSON</button><button id="saidi-diag-595-refresh" style="font-size:15px;padding:9px 16px;border-radius:10px;background:#1f3a2a;color:#e9f5ec;border:1px solid #2f6b45">حدّث</button></div>';
+    html+='<div id="saidi-diag-595-out" style="font-size:12px;margin-top:8px;color:#8fd0a5"></div>';
+    host.innerHTML=html;
+    document.getElementById('saidi-diag-595-copy').onclick=function(){
+      var txt=JSON.stringify(b,null,1);
+      try{ navigator.clipboard.writeText(txt); }catch(e){}
+      document.getElementById('saidi-diag-595-out').textContent='اتنسخ';
+    };
+    document.getElementById('saidi-diag-595-refresh').onclick=function(){ render595(); };
+  }
+  window.__SAIDI_DIAG_595_RENDER=render595;
+  var _ok=window.__SAIDI_ID_OK_594, _fail=window.__SAIDI_ID_FAIL_594;
+  window.__SAIDI_ID_OK_594=function(){ try{ render595(); }catch(e){} return _ok&&_ok.apply(null,arguments); };
+  window.__SAIDI_ID_FAIL_594=function(){ try{ render595(); }catch(e){} return _fail&&_fail.apply(null,arguments); };
+  try{ render595(); }catch(e){}
 })();
 </script>
 </body>
