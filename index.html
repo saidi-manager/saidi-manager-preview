@@ -7173,6 +7173,8 @@ body.sm-fab-peek #sm-nav-fab{opacity:.95!important}
   };
 
   window.__saidiFlush = function () {
+    /* SAIDI-FLUSHGATE-601: read-only build - never execute a deferred write */
+    if (window.__SAIDI_WRITE_BLOCK_594) { window.__saidiPendingSave = null; window.__saidiBatchStats && (window.__saidiBatchStats.gated601 = (window.__saidiBatchStats.gated601||0)+1); return false; }
     var f = window.__saidiPendingSave;
     window.__saidiPendingSave = null;
     if (window.__saidiBatchTimer) {
@@ -7217,6 +7219,7 @@ body.sm-fab-peek #sm-nav-fab{opacity:.95!important}
   };
   /* true = اتنفّذت كتابة فعلًا (النتيجة في st.lastFlush)؛ false = مفيش حاجة تتنفّذ، والسبب مسجّل. */
   window.__saidiSaveNow = function () {
+    if (window.__SAIDI_WRITE_BLOCK_594) { window.__saidiPendingSave = null; return false; } /* SAIDI-FLUSHGATE-601 */
     var had = !!window.__saidiPendingSave;
     var r = window.__saidiFlush();
     if (!r) {
@@ -10506,7 +10509,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=600,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=601,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
