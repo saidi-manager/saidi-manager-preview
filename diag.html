@@ -52,7 +52,6 @@
   firebase.initializeApp(CFG);
   var auth = firebase.auth();
   var db = firebase.firestore();
-  try { db.enablePersistence({ synchronizeTabs: false }).catch(function () {}); } catch (e) {}
 
   var S = { last: null };
 
@@ -126,11 +125,30 @@
       .catch(function (err) { render(email, key, null, err); });
   }
 
+  function redirectIn(provider) {
+    status('بفتح جوجل في نفس الصفحة…');
+    auth.signInWithRedirect(provider).catch(function (e) {
+      status('تسجيل الدخول فشل: ' + (e.code || e.message), 'err');
+    });
+  }
+
   document.getElementById('go').addEventListener('click', function () {
     var provider = new firebase.auth.GoogleAuthProvider();
     auth.signInWithPopup(provider).catch(function (e) {
-      status('تسجيل الدخول فشل: ' + (e.code || e.message), 'err');
+      var c = String((e && e.code) || '');
+      if (c === 'auth/popup-blocked' || c === 'auth/popup-closed-by-user' ||
+          c === 'auth/cancelled-popup-request' || c === 'auth/operation-not-supported-in-this-environment') {
+        redirectIn(provider);
+      } else {
+        status('تسجيل الدخول فشل: ' + (c || (e && e.message) || e), 'err');
+      }
     });
+  });
+
+  auth.getRedirectResult().then(function (res) {
+    if (res && res.user && res.user.email) readOnce(res.user);
+  }).catch(function (e) {
+    status('الرجوع من جوجل فشل: ' + ((e && e.code) || (e && e.message) || e), 'err');
   });
 
   auth.onAuthStateChanged(function (u) {
