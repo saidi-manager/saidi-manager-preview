@@ -7716,6 +7716,7 @@ window.__SAIDI_FAILREAD_595=/[?&]failread=1/.test(String((window.location&&windo
 
   /* ===== قفل الكتابة: أي كتابة من أي مسار بترفض وهي مقفولة ===== */
   function lockProto(proto, names) {
+    return 0; /* SAIDI-LOCKOFF-608: no prototype wrapping */
     if (!proto) return 0;
     var n = 0;
     for (var i = 0; i < names.length; i++) {
@@ -10509,7 +10510,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=607,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=608,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -20237,6 +20238,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   function clubNameOf(doc) { try { return normName(doc && doc.club && doc.club.name); } catch (e) { return ''; } }
   function localClubName() { try { var c = JSON.parse(ls('saidi_club_data_v13') || 'null'); return normName(c && c.name); } catch (e) { return ''; } }
   function clubMismatch(doc) {
+    return false; /* SAIDI-CLUBGUARD-OFF-608: club name != account; transfer must persist */
     var d = clubNameOf(doc), l = localClubName();
     if (!d || !l) return false;   /* مفيش نادي محلي أو مفيش هوية في المستند → زي الأول */
     return d !== l;
@@ -22846,19 +22848,7 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
 </script>
 <style id="saidi-hz599">/* SAIDI-HZ-599: .hz-news is absolute (128px); the host must reserve that space */.hz-banner:has(.hz-news){min-height:144px}@media(min-width:520px){.hz-banner:has(.hz-news){min-height:154px}}</style>
 <style id="saidi-toast600">/* SAIDI-TOAST-600: toast stack sits above the bottom nav, capped width on desktop */[class*="z-[90]"][class*="rounded-2xl"]{left:0!important;right:0!important;margin-inline:auto!important;width:calc(100% - 24px)!important;max-width:min(420px,calc(100vw - 24px))!important;bottom:calc(96px + env(safe-area-inset-bottom))!important}</style>
-<script id="saidi-arm600">/* SAIDI-ARM-600: hard write block, re-armed on unload */
-(function(){var MARK="__block600";
- function hard(tag){return function(){try{var G=window.__SAIDI_GUARD_594;if(G){G.blockedWrites=(G.blockedWrites||0)+1;G.rawBlocked=G.rawBlocked||[];G.rawBlocked.push("600:"+String((this&&this.path)||tag)+" @"+Date.now());}}catch(e){}return Promise.resolve({readonly:true});};}
- function arm(){try{return false;/* SAIDI-NOARM-607 */window.__SAIDI_WRITE_BLOCK_594=false;var F=window.firebase&&window.firebase.firestore;if(!F)return false;
-  var T=[[F.DocumentReference&&F.DocumentReference.prototype,["set","update","delete"]],[F.WriteBatch&&F.WriteBatch.prototype,["set","update","delete","commit"]],[F.Transaction&&F.Transaction.prototype,["set","update","delete"]],[F.CollectionReference&&F.CollectionReference.prototype,["add"]]];
-  for(var i=0;i<T.length;i++){var p=T[i][0],ms=T[i][1];if(!p)continue;for(var j=0;j<ms.length;j++){var m=ms[j];if(typeof p[m]!=="function")continue;if(p[m][MARK])continue;var w=hard(i+"."+m);w[MARK]=1;p[m]=w;}}
-  return true;}catch(e){return false;}}
- window.__SAIDI_ARM600=function(){return false;};/* SAIDI-WRITEOPEN-606 */
- var iv=setInterval(function(){try{arm();}catch(e){}},500);
- setTimeout(function(){try{clearInterval(iv);}catch(e){}},60000);
- window.addEventListener("beforeunload",function(){arm();},true);
- window.addEventListener("pagehide",function(){arm();},true);
-})();</script>
+<!-- SAIDI-NOARM608: saidi-arm600 removed (fake-success writers) -->
 <script id="saidi-ddguard-606">/* SAIDI-DDGUARD-606 */
 (function(){
   var NOTE='\u0648\u0636\u0639 \u064a\u0648\u0645 \u0627\u0644\u062d\u0633\u0645 \u0645\u0634 \u062c\u0627\u0647\u0632 \u2014 \u0631\u062c\u0639\u0646\u0627 \u0644\u0644\u0634\u0627\u0634\u0629 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629';
