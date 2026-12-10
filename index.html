@@ -3726,6 +3726,7 @@ html:has(#dd-banner) body.dd-shift #sa-bnav{padding-top:calc(var(--header-h,109p
 </style>
 
 <script id="saidi-591-migrate">/*SAIDI-591-MIGRATE*/
+/* SAIDI-591H: هوية من الجلسة بس — أي *_owner_v1 بـlocal_ بيتجاهل وقت وجود جلسة */
 /* ===== SAIDI-591d: هوية واحدة، بتتحسب وقت الكتابة =====
    المشكلة: بلوكات إقلاع الضيف بتشتغل قبل ما Firebase يرجّع الجلسة، فبتكتب
    saidi_curr_user_v13 / saidi_state_owner_v1 / *_owner_v1 بمفتاح local_*، وبعدها كل مسار
@@ -3779,9 +3780,31 @@ html:has(#dd-banner) body.dd-shift #sa-bnav{padding-top:calc(var(--header-h,109p
   window.__saidiIdentity591 = function () {
     var a = currentAcct();
     if (a) return a;
-    if (traceOfAccount()) return null;
+    if (traceOfAccount()) {
+      window.__saidi591Wait = (window.__saidi591Wait || 0) + 1;
+      try { console.warn('[saidi-591h] SAVE-WAIT identity-wait: an account trace exists and no session has resolved yet'); } catch (e) {}
+      return null;
+    }
     return '';
   };
+  /* SAIDI-591H: قاعدة واحدة بدل مطاردة المفاتيح — أي مفتاح منتهي بـ_owner_v1 وقيمته
+     بتبدأ بـlocal_ بيتجاهله وقت وجود جلسة Firebase. الهوية من currentUser بس، والبيانات
+     (تقدّم الضيف) بتتهاجر مرة واحدة في migrateOnce بعد ما الهوية تبقى صح. */
+  try {
+    var origGet = L.getItem;
+    window.__saidi591Ignored = 0;
+    L.getItem = function (k) {
+      var v = origGet.call(L, k);
+      try {
+        if (v && /_owner_v1$/.test(String(k)) && /^local_/i.test(String(v)) && currentAcct()) {
+          window.__saidi591Ignored++;
+          try { console.warn('[saidi-591h] ignored local_* owner key while signed in: ' + k); } catch (e) {}
+          return null;
+        }
+      } catch (e) {}
+      return v;
+    };
+  } catch (e) {}
   /* نقطة الاختناق: أي كتابة هوية ضيف على جهاز فيه أثر حساب بتترفض */
   try {
     var origSet = L.setItem;
@@ -3824,9 +3847,9 @@ html:has(#dd-banner) body.dd-shift #sa-bnav{padding-top:calc(var(--header-h,109p
       next.localOnly = false;
       try { origSet.call(L, 'saidi_curr_user_v13', JSON.stringify(next)); moved.push('curr_user'); } catch (e) {}
     }
-    var owners = ['saidi_club_owner_v1', 'saidi_lineup_owner_v1', 'saidi_standings_owner_v1', 'saidi_profile_owner_v1', 'saidi_stats_owner_v1'];
+    var owners = ['saidi_state_owner_v1', 'saidi_club_owner_v1', 'saidi_lineup_owner_v1', 'saidi_standings_owner_v1', 'saidi_profile_owner_v1', 'saidi_stats_owner_v1'];
     for (var i = 0; i < owners.length; i++) {
-      try { var v = L.getItem(owners[i]); if (v && /^local_/i.test(v)) { origSet.call(L, owners[i], acct); moved.push(owners[i]); } } catch (e) {}
+      try { var v = origGet.call(L, owners[i]); if (v && /^local_/i.test(v)) { origSet.call(L, owners[i], acct); moved.push(owners[i]); } } catch (e) {}
     }
     for (var m = 0; m < MAPS.length; m++) {
       var key = MAPS[m], map = null;
