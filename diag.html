@@ -37,6 +37,8 @@
   <div id="data"></div>
   <h2>حفظ الجهاز (localStorage)</h2>
   <div id="local"><div class="muted">لسه — بيقرا بعد قراءة السحابة.</div></div>
+  <h2>آخر كراش (603)</h2>
+  <div id="crash603" class="muted">مفيش كراش مسجّل.</div>
   <div id="out"></div>
   <pre id="raw" style="display:none"></pre>
 </div>
@@ -280,6 +282,21 @@
       document.getElementById('out').textContent = 'النسخ مش متاح — انسخ من الصندوق تحت';
     }
   });
+})();
+</script>
+<script>
+/* SAIDI-CRASH603-DIAG: read-only readout of the last render crash */
+(function(){
+  var host=document.getElementById('crash603'); if(!host) return;
+  var raw=null; try{raw=localStorage.getItem('saidi_last_crash_603');}catch(e){}
+  if(!raw){host.textContent='مفيش كراش مسجّل.';return;}
+  var o=null; try{o=JSON.parse(raw);}catch(e){host.textContent='الكراش مسجّل بس مش JSON صالح: '+String(raw).slice(0,200);return;}
+  function esc(x){return String(x==null?'':x).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+  var at=o.at?new Date(o.at).toLocaleString('ar-EG'):'—';
+  host.innerHTML='<div class="kv"><span class="k">الوقت:</span> <span class="v">'+esc(at)+'</span></div>'
+    +'<div class="kv"><span class="k">الرسالة:</span> <span class="v" style="direction:ltr;text-align:left">'+esc(o.msg)+'</span></div>'
+    +'<div class="kv"><span class="k">componentStack:</span> <span class="v" style="direction:ltr;text-align:left;white-space:pre-wrap">'+esc(String(o.componentStack||'').split('\n').slice(0,6).join('\n'))+'</span></div>'
+    +'<div class="kv"><span class="k">stack:</span> <span class="v" style="direction:ltr;text-align:left;white-space:pre-wrap">'+esc(String(o.stack||'').split('\n').slice(0,6).join('\n'))+'</span></div>';
 })();
 </script>
 </body>
