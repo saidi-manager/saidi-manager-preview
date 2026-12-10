@@ -7629,8 +7629,9 @@ body.sm-fab-peek #sm-nav-fab{opacity:.95!important}
 
 </script>
 <script id="saidi-reads-batch2">/* SAIDI_READS_BATCH2 */
+/* SAIDI-591J: career_saves TTL=0 · مفيش كاش لمدخل سلبي · fromCache بيقول الحقيقة */
 try{(function(){
-  var CFG={ttlDef:300000, ttl:{career_saves:30000, leagues_hierarchy:15000}, qTtlDef:60000,
+  var CFG={ttlDef:300000, ttl:{career_saves:0, leagues_hierarchy:15000}, qTtlDef:60000,
            qTtl:{leagues_hierarchy:15000}, maxListeners:12, idleMs:180000,
            keep:{leagues_hierarchy:1, career_saves:1, admin_config:1}};
   var C={hits:0,qhits:0,misses:0,qmisses:0,dedup:0,bypass:0,qnokey:0,invalid:0,opened:0,closed:0,reassert:0,store:{}};
@@ -7654,6 +7655,16 @@ try{(function(){
   }
   var inflight={};
   function keyDoc(ref){ try{ return 'd:'+String(ref.path||''); }catch(e){ return ''; } }
+  /* SAIDI-591J: مدخل الكاش مينفعش يدّعي إنه قراءة سيرفر. */
+  function honest(sn){
+    try{
+      if(!sn || !sn.metadata || sn.metadata.fromCache) return sn;
+      var c=Object.create(Object.getPrototypeOf(sn));
+      Object.getOwnPropertyNames(sn).forEach(function(kk){ try{ c[kk]=sn[kk]; }catch(e){} });
+      Object.defineProperty(c,'metadata',{value:{fromCache:true,hasPendingWrites:!!(sn.metadata&&sn.metadata.hasPendingWrites)},configurable:true});
+      return c;
+    }catch(e){ return sn; }
+  }
   // مفتاح الاستعلام: من _delegate (SDK الحديث) أو _query (القديم)
   function qParts(q){
     var out={path:'',cg:'',f:'',o:'',l:'',b:''};
@@ -7705,12 +7716,12 @@ try{(function(){
       var k=keyDoc(this), coll=collOf(String(this.path||'')), ttl=ttlFor(coll);
       if(!k||ttl<=0){ C.bypass++; saveC(); return dg.apply(this,arguments); }
       var e=C.store[k];
-      if(e && (now()-e.ts)<ttl){ C.hits++; saveC(); return Promise.resolve(e.snap); }
+      if(e && (now()-e.ts)<ttl){ C.hits++; saveC(); return Promise.resolve(honest(e.snap)); }
       if(inflight[k]){ C.dedup++; saveC(); return inflight[k]; }
       C.misses++; saveC();
       var p=dg.apply(this,arguments);
       if(p&&p.then){ inflight[k]=p;
-        p.then(function(sn){ C.store[k]={ts:now(),snap:sn}; saveC(); delete inflight[k]; return sn; },
+        p.then(function(sn){ if(sn && sn.exists===false){ C.negSkip=(C.negSkip||0)+1; } else { C.store[k]={ts:now(),snap:sn}; } saveC(); delete inflight[k]; return sn; },
                function(er){ delete inflight[k]; throw er; }); }
       return p;
     };
@@ -7721,7 +7732,7 @@ try{(function(){
       var coll=qColl(this), ttl=qTtlFor(coll);
       if(ttl<=0){ C.bypass++; saveC(); return qg.apply(this,arguments); }
       var e=C.store[k];
-      if(e && (now()-e.ts)<ttl){ C.qhits++; C.hits++; saveC(); return Promise.resolve(e.snap); }
+      if(e && (now()-e.ts)<ttl){ C.qhits++; C.hits++; saveC(); return Promise.resolve(honest(e.snap)); }
       if(inflight[k]){ C.dedup++; saveC(); return inflight[k]; }
       C.qmisses++; C.misses++; saveC();
       var p=qg.apply(this,arguments);
