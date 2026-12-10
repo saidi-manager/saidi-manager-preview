@@ -976,8 +976,8 @@ jobs:
           grep -o 'window.__saidiVersionFile=' site/version.js || true
           stat -c%s site/index.html
           md5sum site/index.html
-          test "$(stat -c%s site/index.html)" -eq 3259710
-          test "$(md5sum site/index.html | cut -d' ' -f1)" = "3bd33b9bba0de483c64e58d5d48b5680"
+          test "$(stat -c%s site/index.html)" -eq 3279951
+          test "$(md5sum site/index.html | cut -d' ' -f1)" = "38c87db068c4f38d60a3880cf1906a41"
           stat -c%s site/manifest.json
           md5sum site/manifest.json
           test "$(stat -c%s site/manifest.json)" -eq 897
@@ -1049,5 +1049,4 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
-
 
