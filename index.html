@@ -7745,11 +7745,39 @@ window.__SAIDI_FAILREAD_595=/[?&]failread=1/.test(String((window.location&&windo
     try { G.errors.push({ at: Date.now(), where: where, msg: String((e && (e.message || e)) || e) }); } catch (_l) {}
     try { console.warn('[saidi-596] ' + where + ': ' + String((e && (e.message || e)) || e)); } catch (_l2) {}
   }
+  function seal596(ref) {
+    try {
+      if (!ref || ref.__seal596) return ref;
+      var meths = ['set', 'update', 'delete'];
+      for (var i = 0; i < meths.length; i++) {
+        (function (m) {
+          try {
+            Object.defineProperty(ref, m, {
+              configurable: true, writable: true,
+              value: function () {
+                G.blockedWrites += 1;
+                try { G.rawBlocked = G.rawBlocked || []; G.rawBlocked.push(String((this && this.path) || '?') + ' @' + Date.now()); } catch (_rb) {}
+                try {
+                  var pth = String((this && this.path) || '');
+                  var col = pth.split('/')[0] || '?';
+                  G.blockedBy[col] = (G.blockedBy[col] || 0) + 1;
+                } catch (_c) {}
+                return Promise.resolve({ readonly: true });
+              }
+            });
+          } catch (e) { G.lockFailedCount = (G.lockFailedCount || 0) + 1; log596('seal:' + m, e); }
+        })(meths[i]);
+      }
+      ref.__seal596 = 1;
+    } catch (e) { log596('seal', e); }
+    return ref;
+  }
+
   function tryLock596() {
     try {
       var FS2 = window.firebase && window.firebase.firestore;
       if (!FS2 || !FS2.DocumentReference) return 0;
-      if (G.locked > 0) return G.locked;
+      if (G.locked > 0 && G.__sealed596) return G.locked;
       var n = 0;
       n += lockProto(FS2.DocumentReference.prototype, ['set', 'update', 'delete']);
       n += lockProto(FS2.WriteBatch && FS2.WriteBatch.prototype, ['set', 'update', 'delete', 'commit']);
@@ -7766,6 +7794,19 @@ window.__SAIDI_FAILREAD_595=/[?&]failread=1/.test(String((window.location&&windo
         }
       } catch (_p596) { log596('persist', _p596); }
       G.locked = n;
+      try {
+        if (FS2.Firestore && FS2.Firestore.prototype && !FS2.Firestore.prototype.__sealed596) {
+          var d1 = FS2.Firestore.prototype.doc;
+          FS2.Firestore.prototype.doc = function () { return seal596(d1.apply(this, arguments)); };
+          FS2.Firestore.prototype.__sealed596 = 1;
+        }
+        if (FS2.CollectionReference && FS2.CollectionReference.prototype && !FS2.CollectionReference.prototype.__sealed596) {
+          var d2 = FS2.CollectionReference.prototype.doc;
+          FS2.CollectionReference.prototype.doc = function () { return seal596(d2.apply(this, arguments)); };
+          FS2.CollectionReference.prototype.__sealed596 = 1;
+        }
+        G.__sealed596 = 1;
+      } catch (_sd) { log596('seal-doc', _sd); }
       window.__SAIDI_LOCKED_596 = n;
       return n;
     } catch (e) { log596('lock', e); return G.locked || 0; }
@@ -7801,15 +7842,17 @@ window.__SAIDI_FAILREAD_595=/[?&]failread=1/.test(String((window.location&&windo
   var __lockStart596 = Date.now();
   var __iv596 = setInterval(function () {
     try {
+      var ck0 = lockCheck596();
+      if (!ck0.ok && window.firebase && window.firebase.firestore) { G.locked = 0; }
       var n = tryLock596();
       var ck = lockCheck596();
-      if (n > 0 && ck.ok) { try { clearInterval(__iv596); } catch (_c) {} window.__SAIDI_LOCKED_596 = n; updateBar596(); return; }
+      if (n > 0 && ck.ok) { window.__SAIDI_LOCKED_596 = n; G.lockStable = true; updateBar596(); return; }
       if (Date.now() - __lockStart596 > 5000 && window.firebase && window.firebase.firestore) {
         try { clearInterval(__iv596); } catch (_c2) {}
         lockFailed596();
       }
     } catch (e) { log596('interval', e); }
-  }, 250);
+  }, 1000);
 
   /* ===== واجهة الشاشة ===== */
   function el(tag, css, text) {
@@ -10463,7 +10506,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=596,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=597,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -22720,7 +22763,7 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
       host.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#0b1a12;color:#e9f5ec;overflow:auto;padding:14px 12px;font-family:ui-monospace,Menlo,monospace;direction:rtl;text-align:right';
       document.body.appendChild(host);
     }
-    var html='<div style="font-size:17px;font-weight:700;margin-bottom:8px;color:#f0d27a">تشخيص الحفظ — بيلد ٥٩٦</div>';
+    var html='<div style="font-size:17px;font-weight:700;margin-bottom:8px;color:#f0d27a">تشخيص الحفظ — بيلد ٥٩٧</div>';
     Object.keys(rows).forEach(function(k){
       html+='<div style="font-size:15px;line-height:1.9;border-bottom:1px solid #1f3a2a;padding:3px 0"><span style="color:#8fd0a5">'+k+':</span> <span style="color:#fff;word-break:break-all">'+String(rows[k])+'</span></div>';
     });
