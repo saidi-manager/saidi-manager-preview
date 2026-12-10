@@ -19566,11 +19566,15 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
   function block(path, data) {
     var why = reason();
-    if (!why && data && G.cloudPlayed > 0) {
+    /* SAIDI-591P: الحارس بيمنع المسح — بس لو الكتابة شايلة الحقل أصلًا.
+       الكتابة الجزئية (تشكيلة/تكتيك بس) مش مسح، وكانت بتتقفل بالغلط.
+       لو الحقل موجود وفاضي والتقدم على السحابة أكبر → لسه بتتقفل زي الأول. */
+    function hasField(k) { try { return !!data && Object.prototype.hasOwnProperty.call(data, k); } catch (e) { return false; } }
+    if (!why && data && G.cloudPlayed > 0 && (hasField('leagueSchedule') || hasField('cupMatches') || hasField('fixtures'))) {
       var pp = playedOf(data);
       if (pp === 0) why = 'zero-over-progress';
     }
-    if (!why && data && G.cloudGoals > 0 && goalsOf(data.topScorers) === 0) why = 'zero-scorers-over-progress';
+    if (!why && data && G.cloudGoals > 0 && hasField('topScorers') && goalsOf(data.topScorers) === 0) why = 'zero-scorers-over-progress';
     if (!why && data && clubMismatch(data)) why = 'club-mismatch';
     if (!why) return false;
     G.blocked++; G.lastBlock = { why: why, at: Date.now(), path: String(path || '') };
