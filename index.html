@@ -3696,6 +3696,143 @@ html #dd-banner [role="button"],html #dd-banner #dd-ticker{pointer-events:auto!i
 html:has(#dd-banner) body.sm-nav-open #sm-nav-panel{padding-top:calc(var(--dd-h, 52px) + env(safe-area-inset-top, 0px))!important}
 html:has(#dd-banner) body.sm-nav-open #sm-nav-x{top:calc(10px + var(--dd-h, 52px) + env(safe-area-inset-top, 0px))!important}
 </style>
+
+<style id="saidi-591-css">/*SAIDI-591-CSS*/
+/* الشريط العلوي (sm-topbar) كان sticky top-0 فكان البانر بيغطي الجرس وكبسولة الميزانية.
+   بنزّله بقيمة ارتفاع البار (--dd-h) اللي بيتقاس من البانر نفسه. مفيش أي تغيير في الشكل التاني. */
+html:has(#dd-banner) body.dd-shift .sm-topbar{top:var(--dd-h,0px)!important}
+html:has(#dd-banner) body.dd-shift .sm-topbar{z-index:49!important}
+</style>
+
+<script id="saidi-591-migrate">/*SAIDI-591-MIGRATE*/
+/* ===== SAIDI-591: ملكية البيانات بتاعة الحساب =====
+   المشكلة: اللاعب بيدخل بحساب، بس مفاتيح الملكية بتفضل على مفتاح الضيف (local_*)،
+   فالحفظ بيروح على مسار محجوب ومفيش حاجة بتتسجل.
+   الحل: عند الدخول، المفاتيح تتحول لمفتاح الحساب، وتقدّم الضيف يتنقل للحساب (الأحدث بس،
+   ومفيش مسح ولا تصفير لأي تقدّم)، ومستمعي الضيف يتلغوا (unsubscribe)، وبعدها reload واحد
+   عشان اللعبة تقرا بمفاتيح الحساب من أول يوم.
+   البند بيتشال بـ window.SAIDI_591 = false قبل تحميل اللعبة. */
+(function () {
+  if (window.__SAIDI_591) return;
+  try { if (window.SAIDI_591 === false) return; } catch (e) {}
+  window.__SAIDI_591 = 1;
+  var L = window.localStorage;
+  var OWNERS = ['saidi_club_owner_v1', 'saidi_lineup_owner_v1', 'saidi_standings_owner_v1',
+                'saidi_profile_owner_v1', 'saidi_stats_owner_v1'];
+  var MAPS = ['saidi_clubs_by_acct_v1', 'saidi_lineups_by_acct_v1', 'saidi_tactics_by_acct_v1',
+              'saidi_standings_by_acct_v1', 'saidi_profiles_by_acct_v1', 'saidi_stats_by_acct_v1',
+              'saidi_wallet_by_acct_v1'];
+
+  function jget(k, d) { try { var v = L.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  function jset(k, v) { try { L.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function acctOf(u) {
+    try {
+      var e = String((u && u.email) || '').toLowerCase().trim();
+      return e || String((u && u.uid) || '').toLowerCase();
+    } catch (e) { return ''; }
+  }
+  function stamp(v) {
+    try {
+      if (!v || typeof v !== 'object') return 0;
+      var t = Number(v.updatedAt || v.savedAtMs || v.savedAt || 0) || 0;
+      if (t > 0) return t;
+      var ts = v.updatedAt || v.savedAt;
+      if (ts && typeof ts === 'object' && typeof ts.seconds === 'number') return ts.seconds * 1000;
+    } catch (e) {}
+    return 0;
+  }
+
+  function migrate(acct, uid) {
+    if (!acct || /^local_/i.test(acct)) return [];
+    var moved = [];
+    /* 1) هوية اللاعب الحالية: كل الكود بيقرا من هنا (saidiClubAcctWho) */
+    var cu = jget('saidi_curr_user_v13', null) || {};
+    var cuKey = String(cu.email || '').toLowerCase().trim() || String(cu.id || '').toLowerCase();
+    if (cuKey !== acct) {
+      var next = {};
+      for (var kk in cu) if (Object.prototype.hasOwnProperty.call(cu, kk)) next[kk] = cu[kk];
+      next.email = acct;
+      if (uid) next.id = uid;
+      if (jset('saidi_curr_user_v13', next)) moved.push('curr_user');
+    }
+    /* 2) مفاتيح الملكية اللي لسه على الضيف */
+    for (var i = 0; i < OWNERS.length; i++) {
+      try {
+        var v = L.getItem(OWNERS[i]);
+        if (v && /^local_/i.test(v)) { L.setItem(OWNERS[i], acct); moved.push(OWNERS[i]); }
+      } catch (e) {}
+    }
+    /* 3) نقل بيانات الضيف لمفتاح الحساب — الأحدث بس، ومفيش مسح */
+    for (var m = 0; m < MAPS.length; m++) {
+      var key = MAPS[m];
+      var map = jget(key, null);
+      if (!map || typeof map !== 'object') continue;
+      var guestKey = null;
+      for (var k in map) {
+        if (Object.prototype.hasOwnProperty.call(map, k) && /^local_/i.test(k)) { guestKey = k; break; }
+      }
+      if (!guestKey) continue;
+      var g = map[guestKey];
+      var a = map[acct];
+      if (a === undefined || a === null) {
+        map[acct] = g;
+        moved.push(key);
+        jset(key, map);
+      } else {
+        var gt = stamp(g), at = stamp(a);
+        if (gt > at) { map[acct] = g; moved.push(key + ':newer'); jset(key, map); }
+      }
+    }
+    if (moved.length) {
+      try { console.info('[saidi-591] ownership -> ' + acct + ' | ' + moved.join(', ')); } catch (e) {}
+    }
+    return moved;
+  }
+
+  function hook() {
+    try {
+      var a = window.fbAuth || (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
+      if (!a || typeof a.onAuthStateChanged !== 'function') return false;
+      if (a.__s591) return true;
+      a.__s591 = 1;
+      a.onAuthStateChanged(function (u) {
+        if (!u) return;
+        var acct = acctOf(u);
+        var moved = [];
+        try { moved = migrate(acct, u.uid) || []; } catch (e) { try { console.warn('[saidi-591] migrate failed', e && e.message); } catch (e2) {} }
+        try { if (typeof window.__saidi590KillLocal === 'function') window.__saidi590KillLocal(); } catch (e) {}
+        var once = false;
+        try { once = !!sessionStorage.getItem('saidi_591_reloaded'); } catch (e) {}
+        if (moved.length && !once) {
+          try { sessionStorage.setItem('saidi_591_reloaded', '1'); } catch (e) {}
+          try { console.info('[saidi-591] reloading once so the game boots on the account keys'); } catch (e) {}
+          setTimeout(function () { try { location.reload(); } catch (e) {} }, 80);
+        }
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  (function pump(n) { if (hook()) return; if (n > 400) return; setTimeout(function () { pump(n + 1); }, 200); })(0);
+
+  /* ارتفاع البار: لو مش متقاس، نقيسه — عشان الهيدر ينزل تحته */
+  function setDDH() {
+    try {
+      var b = document.getElementById('dd-banner');
+      if (!b || !document.body) return;
+      var h = b.offsetHeight || 0;
+      if (h > 0) {
+        document.body.style.setProperty('--dd-h', h + 'px');
+        document.body.classList.add('dd-shift');
+      }
+    } catch (e) {}
+  }
+  try {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setDDH(); setTimeout(setDDH, 900); setTimeout(setDDH, 2500); });
+    else { setDDH(); setTimeout(setDDH, 900); setTimeout(setDDH, 2500); }
+    window.addEventListener('resize', setDDH);
+  } catch (e) {}
+})();
+</script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen pb-24">
 <script id="saidi-settle-once-v1">
@@ -9525,7 +9662,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=590,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=591,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
