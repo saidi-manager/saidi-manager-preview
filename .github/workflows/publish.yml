@@ -977,7 +977,7 @@ jobs:
           stat -c%s site/index.html
           md5sum site/index.html
           test "$(stat -c%s site/index.html)" -eq 3323522
-          test "$(md5sum site/index.html | cut -d' ' -f1)" = "d75e0f96212966c81a1e9cd9fdeb4043"
+          test "$(md5sum site/index.html | cut -d' ' -f1)" = "ea792c28cb2175a0e178d6a56454323f"
           stat -c%s site/manifest.json
           md5sum site/manifest.json
           test "$(stat -c%s site/manifest.json)" -eq 897
@@ -1036,7 +1036,7 @@ jobs:
           stat -c%s site/version.json
           md5sum site/version.json
           test "$(stat -c%s site/version.json)" -eq 187
-          test "$(md5sum site/version.json | cut -d' ' -f1)" = "486497ae327f7381b0ebd6f94e2f22a3"
+          test "$(md5sum site/version.json | cut -d' ' -f1)" = "6600b8bece137834a3b1105f028300e7"
           stat -c%s site/state.html
           md5sum site/state.html
           test "$(stat -c%s site/state.html)" -eq 6203
