@@ -3798,20 +3798,29 @@ html:has(#dd-banner) body.dd-shift .sm-topbar{z-index:49!important}
       a.onAuthStateChanged(function (u) {
         if (!u) return;
         var acct = acctOf(u);
-        var moved = [];
-        try { moved = migrate(acct, u.uid) || []; } catch (e) { try { console.warn('[saidi-591] migrate failed', e && e.message); } catch (e2) {} }
+        var seen = {};
+        function apply(tag) {
+          var moved = [];
+          try { moved = migrate(acct, u.uid) || []; } catch (e) {}
+          for (var i = 0; i < moved.length; i++) seen[moved[i]] = 1;
+          return moved.length;
+        }
+        /* اللعبة بتكتب مفاتيح الضيف تاني أول ما تقوم، فالتحويل بيتعاد بعد الإقلاع
+           لحد ما يثبت. مفيش reload — الـreload بيرجّع إقلاع الضيف من الأول. */
+        apply('auth');
+        [400, 1200, 2500, 4000, 6000, 9000, 13000].forEach(function (ms) {
+          setTimeout(function () { apply('t' + ms); }, ms);
+        });
         try { if (typeof window.__saidi590KillLocal === 'function') window.__saidi590KillLocal(); } catch (e) {}
-        var once = false;
-        try { once = !!sessionStorage.getItem('saidi_591_reloaded'); } catch (e) {}
-        if (moved.length && !once) {
-          try { sessionStorage.setItem('saidi_591_reloaded', '1'); } catch (e) {}
-          try { console.info('[saidi-591] reloading once so the game boots on the account keys'); } catch (e) {}
-          setTimeout(function () { try { location.reload(); } catch (e) {} }, 80);
+        var keys = Object.keys(seen);
+        if (keys.length) {
+          try { console.info('[saidi-591] ownership -> ' + acct + ' | ' + keys.join(', ')); } catch (e) {}
         }
       });
       return true;
     } catch (e) { return false; }
   }
+
   (function pump(n) { if (hook()) return; if (n > 400) return; setTimeout(function () { pump(n + 1); }, 200); })(0);
 
   /* ارتفاع البار: لو مش متقاس، نقيسه — عشان الهيدر ينزل تحته */
