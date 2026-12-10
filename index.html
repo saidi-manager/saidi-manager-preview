@@ -3705,32 +3705,79 @@ html:has(#dd-banner) body.dd-shift .sm-topbar{z-index:49!important}
 </style>
 
 <script id="saidi-591-migrate">/*SAIDI-591-MIGRATE*/
-/* ===== SAIDI-591: ملكية البيانات بتاعة الحساب =====
-   المشكلة: اللاعب بيدخل بحساب، بس مفاتيح الملكية بتفضل على مفتاح الضيف (local_*)،
-   فالحفظ بيروح على مسار محجوب ومفيش حاجة بتتسجل.
-   الحل: عند الدخول، المفاتيح تتحول لمفتاح الحساب، وتقدّم الضيف يتنقل للحساب (الأحدث بس،
-   ومفيش مسح ولا تصفير لأي تقدّم)، ومستمعي الضيف يتلغوا (unsubscribe)، وبعدها reload واحد
-   عشان اللعبة تقرا بمفاتيح الحساب من أول يوم.
+/* ===== SAIDI-591d: هوية واحدة، بتتحسب وقت الكتابة =====
+   المشكلة: بلوكات إقلاع الضيف بتشتغل قبل ما Firebase يرجّع الجلسة، فبتكتب
+   saidi_curr_user_v13 / saidi_state_owner_v1 / *_owner_v1 بمفتاح local_*، وبعدها كل مسار
+   بيبني مستند (coaches/{me} · career_saves/{me}) بياخد مفتاح الضيف — والحفظ بيروح على مسار محجوب.
+   الحل من الجذر: مفيش هوية ضيف بتتخزن على جهاز فيه أثر حساب. الهوية بتتحسب وقت الكتابة،
+   ومفيش أي re-assertion ولا reload. التحويل بيحصل مرة واحدة عند رجوع المصادقة.
    البند بيتشال بـ window.SAIDI_591 = false قبل تحميل اللعبة. */
 (function () {
   if (window.__SAIDI_591) return;
   try { if (window.SAIDI_591 === false) return; } catch (e) {}
   window.__SAIDI_591 = 1;
   var L = window.localStorage;
-  var OWNERS = ['saidi_club_owner_v1', 'saidi_lineup_owner_v1', 'saidi_standings_owner_v1',
-                'saidi_profile_owner_v1', 'saidi_stats_owner_v1'];
+  var ID_KEYS = {
+    'saidi_curr_user_v13': 1, 'saidi_state_owner_v1': 1, 'saidi_club_owner_v1': 1,
+    'saidi_lineup_owner_v1': 1, 'saidi_standings_owner_v1': 1,
+    'saidi_profile_owner_v1': 1, 'saidi_stats_owner_v1': 1
+  };
   var MAPS = ['saidi_clubs_by_acct_v1', 'saidi_lineups_by_acct_v1', 'saidi_tactics_by_acct_v1',
               'saidi_standings_by_acct_v1', 'saidi_profiles_by_acct_v1', 'saidi_stats_by_acct_v1',
               'saidi_wallet_by_acct_v1'];
 
-  function jget(k, d) { try { var v = L.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
-  function jset(k, v) { try { L.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-  function acctOf(u) {
-    try {
-      var e = String((u && u.email) || '').toLowerCase().trim();
-      return e || String((u && u.uid) || '').toLowerCase();
-    } catch (e) { return ''; }
+  function authObj() {
+    try { return window.fbAuth || (window.firebase && window.firebase.auth ? window.firebase.auth() : null); } catch (e) { return null; }
   }
+  function acctOf(u) {
+    try { return String((u && u.email) || '').toLowerCase().trim() || String((u && u.uid) || '').toLowerCase(); } catch (e) { return ''; }
+  }
+  function currentAcct() {
+    try { var a = authObj(); return a && a.currentUser ? acctOf(a.currentUser) : ''; } catch (e) { return ''; }
+  }
+  function looksLocal(v) {
+    try {
+      if (v == null) return false;
+      var s = String(v);
+      if (/^local_/i.test(s)) return true;
+      if (s.charAt(0) === '{') { var o = JSON.parse(s); var k = String((o && (o.email || o.id)) || ''); return /^local_/i.test(k); }
+    } catch (e) {}
+    return false;
+  }
+  /* أثر إن اللاعب مسجّل قبل كده على الجهاز ده */
+  function traceOfAccount() {
+    try {
+      var keys = ['saidi_club_owner_v1', 'saidi_lineup_owner_v1', 'saidi_state_owner_v1', 'saidi_standings_owner_v1'];
+      for (var i = 0; i < keys.length; i++) { var v = L.getItem(keys[i]); if (v && !/^local_/i.test(v)) return true; }
+      var cu = L.getItem('saidi_curr_user_v13');
+      if (cu) { var o = JSON.parse(cu); var k = String((o && (o.email || o.id)) || ''); if (k && !/^local_/i.test(k)) return true; }
+    } catch (e) {}
+    return false;
+  }
+  /* الهوية وقت الكتابة: حساب لو فيه جلسة · null = استنى · '' = ضيف */
+  window.__saidiIdentity591 = function () {
+    var a = currentAcct();
+    if (a) return a;
+    if (traceOfAccount()) return null;
+    return '';
+  };
+  /* نقطة الاختناق: أي كتابة هوية ضيف على جهاز فيه أثر حساب بتترفض */
+  try {
+    var origSet = L.setItem;
+    L.setItem = function (k, v) {
+      if (ID_KEYS[k] && looksLocal(v)) {
+        var acct = currentAcct();
+        if (acct || traceOfAccount()) {
+          window.__saidi591Blocked = (window.__saidi591Blocked || 0) + 1;
+          try { console.warn('[saidi-591] refused guest identity write while an account session exists: ' + k); } catch (e) {}
+          if (window.SAIDI_591_DEV) throw new Error('SAIDI-591-DEV: guest identity write blocked: ' + k);
+          return;
+        }
+      }
+      return origSet.call(L, k, v);
+    };
+  } catch (e) {}
+
   function stamp(v) {
     try {
       if (!v || typeof v !== 'object') return 0;
@@ -3741,98 +3788,62 @@ html:has(#dd-banner) body.dd-shift .sm-topbar{z-index:49!important}
     } catch (e) {}
     return 0;
   }
-
-  function migrate(acct, uid) {
+  /* هجرة مرة واحدة: مفتاح الضيف المتخزن -> الحساب (الأحدث بس، ومفيش مسح) */
+  function migrateOnce(acct, uid) {
     if (!acct || /^local_/i.test(acct)) return [];
     var moved = [];
-    /* 1) هوية اللاعب الحالية: كل الكود بيقرا من هنا (saidiClubAcctWho) */
-    var cu = jget('saidi_curr_user_v13', null) || {};
-    var cuKey = String(cu.email || '').toLowerCase().trim() || String(cu.id || '').toLowerCase();
-    if (cuKey !== acct) {
+    var cuRaw = L.getItem('saidi_curr_user_v13');
+    var cu = null;
+    try { cu = cuRaw ? JSON.parse(cuRaw) : null; } catch (e) { cu = null; }
+    if (cu && looksLocal(cuRaw)) {
       var next = {};
       for (var kk in cu) if (Object.prototype.hasOwnProperty.call(cu, kk)) next[kk] = cu[kk];
       next.email = acct;
       if (uid) next.id = uid;
-      if (jset('saidi_curr_user_v13', next)) moved.push('curr_user');
+      next.localOnly = false;
+      try { origSet.call(L, 'saidi_curr_user_v13', JSON.stringify(next)); moved.push('curr_user'); } catch (e) {}
     }
-    /* 2) مفاتيح الملكية اللي لسه على الضيف */
-    for (var i = 0; i < OWNERS.length; i++) {
-      try {
-        var v = L.getItem(OWNERS[i]);
-        if (v && /^local_/i.test(v)) { L.setItem(OWNERS[i], acct); moved.push(OWNERS[i]); }
-      } catch (e) {}
+    var owners = ['saidi_club_owner_v1', 'saidi_lineup_owner_v1', 'saidi_standings_owner_v1', 'saidi_profile_owner_v1', 'saidi_stats_owner_v1'];
+    for (var i = 0; i < owners.length; i++) {
+      try { var v = L.getItem(owners[i]); if (v && /^local_/i.test(v)) { origSet.call(L, owners[i], acct); moved.push(owners[i]); } } catch (e) {}
     }
-    /* 3) نقل بيانات الضيف لمفتاح الحساب — الأحدث بس، ومفيش مسح */
     for (var m = 0; m < MAPS.length; m++) {
-      var key = MAPS[m];
-      var map = jget(key, null);
+      var key = MAPS[m], map = null;
+      try { var raw = L.getItem(key); map = raw ? JSON.parse(raw) : null; } catch (e) { map = null; }
       if (!map || typeof map !== 'object') continue;
       var guestKey = null;
-      for (var k in map) {
-        if (Object.prototype.hasOwnProperty.call(map, k) && /^local_/i.test(k)) { guestKey = k; break; }
-      }
+      for (var k in map) if (Object.prototype.hasOwnProperty.call(map, k) && /^local_/i.test(k)) { guestKey = k; break; }
       if (!guestKey) continue;
-      var g = map[guestKey];
-      var a = map[acct];
-      if (a === undefined || a === null) {
-        map[acct] = g;
-        moved.push(key);
-        jset(key, map);
-      } else {
-        var gt = stamp(g), at = stamp(a);
-        if (gt > at) { map[acct] = g; moved.push(key + ':newer'); jset(key, map); }
-      }
+      var g = map[guestKey], a = map[acct];
+      if (a === undefined || a === null) { map[acct] = g; origSet.call(L, key, JSON.stringify(map)); moved.push(key); }
+      else if (stamp(g) > stamp(a)) { map[acct] = g; origSet.call(L, key, JSON.stringify(map)); moved.push(key + ':newer'); }
     }
-    if (moved.length) {
-      try { console.info('[saidi-591] ownership -> ' + acct + ' | ' + moved.join(', ')); } catch (e) {}
-    }
+    if (moved.length) { try { console.info('[saidi-591] one-time migration -> ' + acct + ' | ' + moved.join(', ')); } catch (e) {} }
     return moved;
   }
 
   function hook() {
     try {
-      var a = window.fbAuth || (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
+      var a = authObj();
       if (!a || typeof a.onAuthStateChanged !== 'function') return false;
       if (a.__s591) return true;
       a.__s591 = 1;
       a.onAuthStateChanged(function (u) {
         if (!u) return;
-        var acct = acctOf(u);
-        var seen = {};
-        function apply(tag) {
-          var moved = [];
-          try { moved = migrate(acct, u.uid) || []; } catch (e) {}
-          for (var i = 0; i < moved.length; i++) seen[moved[i]] = 1;
-          return moved.length;
-        }
-        /* اللعبة بتكتب مفاتيح الضيف تاني أول ما تقوم، فالتحويل بيتعاد بعد الإقلاع
-           لحد ما يثبت. مفيش reload — الـreload بيرجّع إقلاع الضيف من الأول. */
-        apply('auth');
-        [400, 1200, 2500, 4000, 6000, 9000, 13000].forEach(function (ms) {
-          setTimeout(function () { apply('t' + ms); }, ms);
-        });
+        try { migrateOnce(acctOf(u), u.uid); } catch (e) { try { console.warn('[saidi-591] migration failed: ' + (e && e.message)); } catch (e2) {} }
         try { if (typeof window.__saidi590KillLocal === 'function') window.__saidi590KillLocal(); } catch (e) {}
-        var keys = Object.keys(seen);
-        if (keys.length) {
-          try { console.info('[saidi-591] ownership -> ' + acct + ' | ' + keys.join(', ')); } catch (e) {}
-        }
       });
       return true;
     } catch (e) { return false; }
   }
-
   (function pump(n) { if (hook()) return; if (n > 400) return; setTimeout(function () { pump(n + 1); }, 200); })(0);
 
-  /* ارتفاع البار: لو مش متقاس، نقيسه — عشان الهيدر ينزل تحته */
   function setDDH() {
     try {
       var b = document.getElementById('dd-banner');
       if (!b || !document.body) return;
       var h = b.offsetHeight || 0;
-      if (h > 0) {
-        document.body.style.setProperty('--dd-h', h + 'px');
-        document.body.classList.add('dd-shift');
-      }
+      if (h > 0) { document.body.style.setProperty('--dd-h', h + 'px'); document.body.classList.add('dd-shift'); }
     } catch (e) {}
   }
   try {
