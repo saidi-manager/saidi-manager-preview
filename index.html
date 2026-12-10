@@ -3726,6 +3726,7 @@ html:has(#dd-banner) body.dd-shift #sa-bnav{padding-top:calc(var(--header-h,109p
 </style>
 
 <script id="saidi-591-migrate">/*SAIDI-591-MIGRATE*/
+/* SAIDI-591N: إثبات القراءة السحابية مابيتسحش مع refresh التوكن · قراءة واحدة بعد تأكيد الجلسة · تنضيف undefined قبل أي set */
 /* SAIDI-591M: الـcooldown مبقاش يعلّم الحفظ كمُرسَل · إعادة محاولة تلقائية بآخر حالة · لوج الزرار بالنطاق الصح */
 /* SAIDI-591L: الهوية من الجلسة الأول · مفيش مسح لأقدم حساب · الكاتش بيتكلم */
 /* SAIDI-591K: عدّادات ولوجات على مسار حفظ التشكيلة — بدون أي تغيير في السلوك */
@@ -19474,8 +19475,10 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   function allow() { return reason() === ''; }
 
   function markRead(em) {
-    if (!em) return;
-    G.readOk = true; G.readAt = Date.now(); G.readUser = em; G.pending = 0;
+    /* SAIDI-591N: قراءة ناجحة قبل ما الإيميل يبقى جاهز = إثبات معلّق، مش ضياع */
+    if (!em) { G.pendingReadOk = true; G.pendingReadAt = Date.now(); return; }
+    G.readOk = true; G.readAt = Date.now(); G.readUser = em; G.pending = 0; G.pendingReadOk = false;
+    try { window.__saidi591nRead = { em: em, at: G.readAt }; } catch (e) {}
   }
   function markPending() { G.pending = Date.now(); }
 
@@ -19584,6 +19587,29 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     } catch (e) { return snap; }
   }
 
+  /* SAIDI-591N: Firestore بيرمي invalid-argument على أي undefined — بننضّفه recursif */
+  function stripUndef(v, depth) {
+    try {
+      if (v === undefined) return undefined;
+      if (v === null || typeof v !== 'object') return v;
+      if (depth > 8) return v;
+      if (Object.prototype.toString.call(v) === '[object Array]') {
+        var arr = [];
+        for (var i = 0; i < v.length; i++) { var av = stripUndef(v[i], depth + 1); if (av !== undefined) arr.push(av); }
+        return arr;
+      }
+      if (typeof v.toMillis === 'function' || v._methodName) return v;
+      var cn = (v.constructor && v.constructor.name) || '';
+      if (/FieldValue|Timestamp|GeoPoint|DocumentReference|Blob|Uint8Array|Date/.test(cn)) return v;
+      var out = {};
+      for (var k in v) {
+        if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+        var cv = stripUndef(v[k], depth + 1);
+        if (cv !== undefined) out[k] = cv;
+      }
+      return out;
+    } catch (e) { return v; }
+  }
   function hookWrites(F) {
     var TR = F.Transaction && F.Transaction.prototype;
     if (TR && TR.get && !TR.__saidiGuardTxRead) {
@@ -19603,10 +19629,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (TR && TR.set && !TR.__saidiGuardWrite) {
       var ts = TR.set;
       TR.set = function (ref, data) {
+        var args = Array.prototype.slice.call(arguments);
         if (isCareer(ref && ref.path)) data = augment(data);
         if (isShared(ref && ref.path) && blockShared(ref.path)) return this;
         if (isCareer(ref && ref.path) && block(ref.path, data)) throw new Error('saidi-guard:' + G.lastBlock.why);
-        return ts.apply(this, arguments);
+        args[1] = stripUndef(data, 0);
+        return ts.apply(this, args);
       };
       TR.__saidiGuardWrite = 1;
     }
@@ -19615,17 +19643,21 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       var du = DR.update;
       DR.update = function () {
         if (isShared(this && this.path) && blockShared(this.path)) return Promise.resolve({ id: String(this && this.path || ''), __saidiSkipped: true });
-        return du.apply(this, arguments);
+        var args = Array.prototype.slice.call(arguments);
+        if (args.length === 1 && args[0] && typeof args[0] === 'object') args[0] = stripUndef(args[0], 0);
+        return du.apply(this, args);
       };
       DR.__saidiGuardUpdate586 = 1;
     }
     if (DR && DR.set && !DR.__saidiGuardWrite) {
       var ds = DR.set;
       DR.set = function (data) {
+        var args = Array.prototype.slice.call(arguments);
         if (isCareer(this && this.path)) data = augment(data);
         if (isShared(this && this.path) && blockShared(this.path)) return Promise.resolve({ id: String(this && this.path || ''), __saidiSkipped: true });
         if (isCareer(this && this.path) && block(this.path, data)) return Promise.reject(new Error('saidi-guard:' + G.lastBlock.why));
-        return ds.apply(this, arguments);
+        args[0] = stripUndef(data, 0);
+        return ds.apply(this, args);
       };
       DR.__saidiGuardWrite = 1;
     }
@@ -19646,9 +19678,30 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       if (!a || typeof a.onAuthStateChanged !== 'function' || a.__saidiGuardAuth) return false;
       a.__saidiGuardAuth = 1;
       a.onAuthStateChanged(function (u) {
-        G.readOk = false; G.readAt = 0; G.readUser = ''; G.pending = 0;
+        /* SAIDI-591N: الإثبات بيفضل لو الحساب هو نفسه (refresh توكن) */
+        var _em = (u && u.email) ? String(u.email).toLowerCase().trim() : '';
+        var _prev = null; try { _prev = window.__saidi591nRead || null; } catch (e0) {}
+        var _keep = !!(_em && (G.readUser === _em || (_prev && _prev.em === _em)));
+        if (!_keep) { G.readOk = false; G.readAt = 0; G.readUser = ''; }
+        G.pending = 0;
         G.failedAt = 0; G.cloudPlayed = 0; G.cloudSavedAt = 0; G.cloudGoals = 0; G.localAhead = false;
         try { if (u && u.email) forceCloudWins(); } catch (e) {}
+        try {
+          if (_em) {
+            if (_keep || G.pendingReadOk) markRead(_em);
+            if (window.__saidi591nBootRead !== _em) {
+              window.__saidi591nBootRead = _em;
+              var _fs = (window.firebase && window.firebase.firestore) ? window.firebase.firestore() : null;
+              if (_fs) {
+                _fs.collection('career_saves').doc(keyOfEmail(_em)).get().then(function () {
+                  try { markRead(_em); console.info('[saidi-591n] post-auth read ok -> markRead ' + _em); } catch (e1) {}
+                }, function (err) {
+                  try { console.warn('[saidi-591n] post-auth read failed: ' + String(err && (err.code || err.message))); } catch (e2) {}
+                });
+              }
+            }
+          }
+        } catch (e3) {}
       });
       return true;
     } catch (e) { return false; }
