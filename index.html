@@ -10509,7 +10509,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=603,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=604,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -22859,6 +22859,59 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
  window.addEventListener("beforeunload",function(){arm();},true);
  window.addEventListener("pagehide",function(){arm();},true);
 })();</script>
+<script id="saidi-ddguard-604">/* SAIDI-DDGUARD-604 */
+(function(){
+  function rec(kind,msg,extra){
+    try{
+      var arr=[]; try{arr=JSON.parse(localStorage.getItem('saidi_err_603')||'[]')}catch(e){arr=[]}
+      arr.push({t:Date.now(),k:kind,m:String(msg||'').slice(0,400),x:String(extra||'').slice(0,600)});
+      if(arr.length>8)arr=arr.slice(-8);
+      localStorage.setItem('saidi_err_603',JSON.stringify(arr));
+    }catch(e){}
+  }
+  try{ window.addEventListener('error',function(e){ rec('error',e.message,(e.error&&e.error.stack)||((e.filename||'')+':'+(e.lineno||''))); }); }catch(e){}
+  try{ window.addEventListener('unhandledrejection',function(e){ var r=e&&e.reason; rec('rejection',(r&&(r.message||r))||'',(r&&r.stack)||''); }); }catch(e){}
+
+  function ddPainted(){
+    var dd=document.getElementById('dd-root');
+    if(!dd) return false;
+    var b=dd.getBoundingClientRect();
+    if(b.height>=60) return true;
+    var kids=dd.querySelectorAll('*');
+    for(var i=0;i<kids.length;i++){ if(kids[i].getBoundingClientRect().height>80) return true; }
+    return String(dd.innerText||'').replace(/\s+/g,'').length>80;
+  }
+  var noteShown=false;
+  function note(){
+    if(noteShown||document.getElementById('saidi-dd-note'))return;
+    noteShown=true;
+    try{
+      var d=document.createElement('div'); d.id='saidi-dd-note'; d.dir='rtl';
+      d.style.cssText='position:fixed;left:8px;right:8px;bottom:80px;z-index:99998;background:rgba(12,40,26,.95);color:#ffe6b8;border:1px solid #b8912f;border-radius:12px;padding:8px 10px;font:700 12px/1.6 system-ui,Tahoma,sans-serif;text-align:center';
+      d.textContent='\u0648\u0636\u0639 \u064a\u0648\u0645 \u0627\u0644\u062d\u0633\u0645 \u0645\u0634 \u062c\u0627\u0647\u0632 \u2014 \u0631\u062c\u0639\u0646\u0627 \u0644\u0644\u0634\u0627\u0634\u0629 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629';
+      document.body.appendChild(d);
+      setTimeout(function(){try{d.parentNode.removeChild(d)}catch(e){}},9000);
+    }catch(e){}
+  }
+  function unhide(el){ if(el&&el.style&&el.style.display==='none'){ el.style.display=''; return true;} return false; }
+  function guard(){
+    try{
+      if(window.__saidiDDGuardOff) return;
+      if(ddPainted()) return;
+      var a=unhide(document.getElementById('root'));
+      var sh=document.querySelector('.sm-shell');
+      var b=false;
+      if(sh&&getComputedStyle(sh).display==='none'){ sh.style.display=''; b=true; }
+      var wrap=document.querySelector('.sm-shell > .flex-1');
+      if(wrap&&wrap.style&&wrap.style.display==='none'){ wrap.style.display=''; b=true; }
+      if(a||b) note();
+    }catch(e){}
+  }
+  window.__saidiDDGuard=guard;
+  function boot(){ guard(); setInterval(guard,400); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
+})();
+</script>
 </body>
 <script>/* SA-UI-GUARD-CL2-CL3 */
 (function(){
