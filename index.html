@@ -10506,7 +10506,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=597,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=598,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
@@ -22782,6 +22782,60 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
   window.__SAIDI_ID_OK_594=function(){ try{ render595(); }catch(e){} return _ok&&_ok.apply(null,arguments); };
   window.__SAIDI_ID_FAIL_594=function(){ try{ render595(); }catch(e){} return _fail&&_fail.apply(null,arguments); };
   try{ render595(); }catch(e){}
+})();
+</script>
+
+<script id="saidi-wait-598">
+/* ===== SAIDI-WAIT-598 — مفيش شاشة اختيار نادي قبل ما قراية السحابة ترد ===== */
+(function () {
+  if (window.__SAIDI_WAIT_598) return;
+  window.__SAIDI_WAIT_598 = true;
+  var host = null;
+  function ov(show, text) {
+    try {
+      if (show) {
+        if (!host) {
+          host = document.createElement('div');
+          host.id = 'saidi-wait-598';
+          host.setAttribute('style', 'position:fixed;inset:0;z-index:2147483400;background:#0b1a12;color:#e9f5ec;' +
+            'display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;' +
+            'font-family:system-ui,Tahoma,sans-serif;direction:rtl;text-align:center;padding:24px');
+          host.innerHTML = '<div style="width:44px;height:44px;border-radius:50%;border:4px solid #1f3a2a;border-top-color:#f0d27a;animation:saidiw598 1s linear infinite"></div>' +
+            '<div id="saidi-wait-598-t" style="font-size:17px;font-weight:700;color:#f0d27a"></div>' +
+            '<div style="font-size:13px;color:#7f9b83">قراءة فقط — مفيش أي كتابة</div>' +
+            '<style>@keyframes saidiw598{to{transform:rotate(360deg)}}</style>';
+          document.body.appendChild(host);
+        }
+        var t = document.getElementById('saidi-wait-598-t');
+        if (t && text) t.textContent = text;
+      } else if (host && host.parentNode) {
+        host.parentNode.removeChild(host);
+        host = null;
+      }
+    } catch (e) {}
+  }
+  var t0 = Date.now();
+  function state() {
+    var u = null;
+    try { u = (window.fbAuth && window.fbAuth.currentUser) || null; } catch (e) {}
+    var ready = window.__saidiIdentity592Ready;
+    var guard = window.__SAIDI_GUARD_594 || {};
+    return { email: (u && u.email) || null, ready: ready, failed: !!guard.blocked, missing: !!guard.missing, at: Date.now() - t0 };
+  }
+  window.__SAIDI_WAIT_STATE_598 = state;
+  function tick() {
+    var st = state();
+    try {
+      if (st.email && st.ready !== true && !st.failed && st.at < 25000) {
+        ov(true, st.ready === false ? 'القراءة اتأخرت… بنحاول تاني' : 'بنقرا حفظك من السحابة…');
+      } else {
+        ov(false);
+      }
+    } catch (e) {}
+    if (st.at < 25000) setTimeout(tick, 150);
+    else ov(false);
+  }
+  try { if (document.body) tick(); else setTimeout(tick, 300); } catch (e) {}
 })();
 </script>
 </body>
