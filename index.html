@@ -3879,6 +3879,8 @@ html:has(#dd-banner) body.dd-shift #sa-bnav{padding-top:calc(var(--header-h,109p
       a.__s591 = 1;
       a.onAuthStateChanged(function (u) {
         if (!u) return;
+        /* SAIDI-591O: جلسة حقيقية اتأكدت → شيل علم local-only العالق */
+        try { if (u.email) window.localStorage.removeItem('saidi_local_only_v1'); } catch (e) {}
         try { migrateOnce(acctOf(u), u.uid); } catch (e) { try { console.warn('[saidi-591] migration failed: ' + (e && e.message)); } catch (e2) {} }
         try { if (typeof window.__saidi590KillLocal === 'function') window.__saidi590KillLocal(); } catch (e) {}
       });
@@ -19340,7 +19342,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (o) return o;
     try { var u = JSON.parse(ls(K_USER) || 'null'); return u ? String(u.email || u.id || '').toLowerCase().trim() : ''; } catch (e) { return ''; }
   }
-  function localOnly() { return ls(K_LOCAL) === '1'; }
+  /* SAIDI-591O: مفتاح saidi_local_only_v1 العالق من جلسة ضيف مش المفروض يقفل
+     الحفظ على حساب حقيقي. جلسة فيها إيميل = مش local-only. */
+  function localOnly() {
+    if (curEmail()) return false;
+    return ls(K_LOCAL) === '1';
+  }
   function isCareer(p) { return String(p || '').indexOf('career_saves/') === 0; }
   /* SAIDI-586-D: نفس شرط الهوية على public_profiles و presence — الضيف ميبلّغش السيرفر أصلاً */
   function isShared(p) { p = String(p || ''); return p.indexOf('public_profiles/') === 0 || p.indexOf('presence/') === 0; }
@@ -19734,15 +19741,30 @@ body:has(#saidi-end-layer) #saidi-ev-strip{display:none !important}
 <script id="saidi-cloud-off-520">
 /* ===== SAIDI-CLOUD-OFF-520 =====
    الحصار على الحفظ الشخصي بس (career_saves):
-   SAIDI_CLOUD=0 → صفر مستمعين وصفر كتابة على career_saves.
+   SAIDI-591O: SAIDI_CLOUD=1 افتراضيًا → الحفظ الشخصي شغال عادي.
+   الحصار يتفعّل بس بطلب صريح: SAIDI_CLOUD=0 أو ?cloud=0 أو localStorage.saidi_cloud_off_v1='1'.
    الدوري المشترك (leagues_hierarchy / sl_* / public_profiles) شغال عادي بـ SAIDI_SL.
    صفر لمس لأي مفتاح محلي، وصفر تغيير في شكل الحفظ. */
 (function () {
   if (window.__SAIDI_CLOUD_OFF_520) return;
   window.__SAIDI_CLOUD_OFF_520 = 'v1';
-  if (typeof window.SAIDI_CLOUD !== 'number') window.SAIDI_CLOUD = 0;
+  /* SAIDI-591O: الافتراضي 1. الحصار بقى مقفول إلا لو حد طلبه صريح. */
+  if (typeof window.SAIDI_CLOUD !== 'number') window.SAIDI_CLOUD = 1;
   if (typeof window.SAIDI_SL !== 'number') window.SAIDI_SL = 1;
-  function off() { return window.SAIDI_CLOUD === 0; }
+  /* SAIDI-591O: الحصار مش شغال غير لما حد يطلبه صريح:
+     SAIDI_CLOUD=0 (برمجيًا) أو ?cloud=0 في الرابط أو localStorage.saidi_cloud_off_v1='1'. */
+  function cloudOffRequested() {
+    try { if (window.SAIDI_CLOUD === 0) return true; } catch (e) {}
+    try {
+      var q = String((window.location && window.location.search) || '');
+      if (/[?&]cloud=0(&|=|$)/.test(q)) return true;
+    } catch (e) {}
+    try {
+      if (window.localStorage && window.localStorage.getItem('saidi_cloud_off_v1') === '1') return true;
+    } catch (e) {}
+    return false;
+  }
+  function off() { return cloudOffRequested(); }
   function isCareer(p) { return String(p || '').indexOf('career_saves') === 0; }
   function pathOf(o) { try { return String(o && (o.path || (o.ref && o.ref.path) || (o._key && o._key.path) || '') ); } catch (e) { return ''; } }
   function noopUnsub() { return function () {}; }
