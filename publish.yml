@@ -974,10 +974,11 @@ jobs:
           echo "version.js (info only, not a gate):"
           ls -l site/version.js
           grep -o 'window.__saidiVersionFile=' site/version.js || true
-          stat -c%s site/index.html
-          md5sum site/index.html
-          test "$(stat -c%s site/index.html)" -eq 3338331
-          test "$(md5sum site/index.html | cut -d' ' -f1)" = "a7a9213983f03e2fc6362918f6eafcd1"
+          SZ=$(stat -c%s site/index.html)
+          MD=$(md5sum site/index.html | cut -d' ' -f1)
+          echo "index diag: size=$SZ pin=3338331 md5=$MD"
+          [ "$SZ" -eq 3338331 ] || { echo "INDEX SIZE MISMATCH: $SZ != 3338331"; exit 1; }
+          [ "$MD" = "a7a9213983f03e2fc6362918f6eafcd1" ] || { echo "INDEX MD5 MISMATCH: $MD"; exit 1; }
           stat -c%s site/manifest.json
           md5sum site/manifest.json
           test "$(stat -c%s site/manifest.json)" -eq 897
