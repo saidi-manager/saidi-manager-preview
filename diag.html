@@ -19,6 +19,8 @@
   .ok{color:#86efac}
   .muted{color:#7f9b83;font-size:13px}
   #out{margin-top:8px;color:#8fd0a5;font-size:13px}
+  .warn{background:#3b1d0b;border:1px solid #b45309;color:#fdba74;border-radius:10px;padding:10px;margin:12px 0;font-weight:700}
+  h2{font-size:17px;color:#f0d27a;margin:22px 0 8px;border-top:1px solid #1f3a2a;padding-top:14px}
   pre{background:#0f2f20;border:1px solid #2f6b45;border-radius:10px;padding:10px;overflow:auto;font-size:12px;direction:ltr;text-align:left;max-height:280px}
 </style>
 </head>
@@ -33,6 +35,8 @@
   </div>
   <div id="status" class="muted">مستني تسجيل الدخول…</div>
   <div id="data"></div>
+  <h2>حفظ الجهاز (localStorage)</h2>
+  <div id="local"><div class="muted">لسه — بيقرا بعد قراءة السحابة.</div></div>
   <div id="out"></div>
   <pre id="raw" style="display:none"></pre>
 </div>
@@ -81,6 +85,8 @@
       html += '<div class="err">القراءة فشلت\ncode: ' + esc(err.code || '—') + '\nmessage: ' + esc(err.message || String(err)) + '</div>';
       show(html);
       status('فشل القراءة — شوف الكود فوق', 'err');
+      S.last = { email: email, key: key, exists: false, error: String((err && err.code) || err) };
+      try { renderLocal(); } catch (e2) {}
       return;
     }
     if (!snap || !snap.exists) {
@@ -88,6 +94,8 @@
       html += row('fromCache', snap && snap.metadata ? String(snap.metadata.fromCache) : '—');
       show(html);
       status('المستند مش موجود', 'err');
+      S.last = { email: email, key: key, exists: false };
+      try { renderLocal(); } catch (e2) {}
       return;
     }
     var d = snap.data() || {};
@@ -114,6 +122,103 @@
       email: email, key: key, exists: true, keys: keys, data: d
     }, null, 1);
     S.last = { email: email, key: key, exists: true, keys: keys, data: d };
+    try { renderLocal(); } catch (e) { document.getElementById('local').textContent = 'خطأ في قراءة localStorage: ' + (e.message || e); }
+  }
+
+
+  /* ===== قسم حفظ الجهاز — قراءة localStorage فقط ===== */
+  function lsRead(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function kbOf(str) { return str ? (Math.round(String(str).length / 102.4) / 10) + ' ك.ب' : '—'; }
+  function parseJSON(s) { try { return JSON.parse(s); } catch (e) { return null; } }
+  function clubOf(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    var c = obj.club && typeof obj.club === 'object' ? obj.club : obj;
+    var name = c.name || c.clubName || obj.clubName || '';
+    var id = c.id || c.clubId || obj.clubId || '';
+    var squad = Array.isArray(c.squad) ? c.squad : (Array.isArray(obj.squad) ? obj.squad : null);
+    var matches = Array.isArray(obj.matches) ? obj.matches : (Array.isArray(c.matches) ? c.matches : (Array.isArray(obj.results) ? obj.results : null));
+    var at = Number(obj.savedAtMs || obj.savedAt || c.savedAtMs || obj.updatedAtMs || 0) || 0;
+    if (!name && !id && !squad) return null;
+    return { name: name || '—', id: id || '—', squad: squad ? squad.length : null, matches: matches ? matches.length : null, at: at };
+  }
+
+  function renderLocal() {
+    var host = document.getElementById('local');
+    if (!host) return;
+    var html = '';
+
+    /* ١) بيانات النادي */
+    var rawClub = lsRead('saidi_club_data_v13');
+    var objClub = parseJSON(rawClub);
+    var lc = clubOf(objClub);
+    var cloud = (S.last && S.last.data) || null;
+    var cloudClub = cloud ? (cloud.club || {}) : {};
+    var cloudName = cloudClub.name || (cloud && cloud.clubName) || '—';
+    var cloudId = cloudClub.id || (cloud && cloud.clubId) || '—';
+    var cloudAt = Number((cloud && (cloud.savedAtMs || cloud.savedAt)) || 0) || 0;
+
+    html += '<div class="kv"><span class="k">saidi_club_data_v13:</span> <span class="v">' + (rawClub ? ('موجود · ' + kbOf(rawClub)) : 'مش موجود') + '</span></div>';
+    if (lc) {
+      html += '<div class="kv"><span class="k">نادي الجهاز:</span> <span class="v">' + esc(lc.name) + ' · ' + esc(lc.id) + ' · لاعبين: ' + esc(lc.squad == null ? '—' : lc.squad) + ' · ماتشات: ' + esc(lc.matches == null ? '—' : lc.matches) + '</span></div>';
+    } else if (rawClub) {
+      html += '<div class="kv"><span class="k">نادي الجهاز:</span> <span class="v">اتقرا بس مش عارف أطلع منه نادي (شكل البيانات مختلف)</span></div>';
+    }
+
+    /* المقارنة */
+    if (lc && lc.name && lc.name !== '—' && cloudName && cloudName !== '—' && String(lc.name).trim() !== String(cloudName).trim()) {
+      html += '<div class="warn">الجهاز: ' + esc(lc.name) + ' — السحابة: ' + esc(cloudName) + '</div>';
+    }
+    if (lc && lc.id && lc.id !== '—' && cloudId && cloudId !== '—' && String(lc.id).trim() !== String(cloudId).trim()) {
+      html += '<div class="warn">clubId — الجهاز: ' + esc(lc.id) + ' — السحابة: ' + esc(cloudId) + '</div>';
+    }
+
+    /* الأحدث */
+    var newer = '—';
+    if (lc && lc.at && cloudAt) {
+      if (lc.at > cloudAt) newer = 'الجهاز أحدث (' + new Date(lc.at).toLocaleString('ar-EG') + ' مقابل ' + new Date(cloudAt).toLocaleString('ar-EG') + ')';
+      else if (cloudAt > lc.at) newer = 'السحابة أحدث (' + new Date(cloudAt).toLocaleString('ar-EG') + ' مقابل ' + new Date(lc.at).toLocaleString('ar-EG') + ')';
+      else newer = 'زي بعض بالظبط';
+    } else {
+      newer = 'مقدرش أقارن — ' + (lc && lc.at ? 'الجهاز فيه وقت' : 'الجهاز مفيهوش savedAtMs') + ' / ' + (cloudAt ? 'السحابة فيها وقت' : 'السحابة مفيهاش savedAtMs');
+    }
+    html += '<div class="kv"><span class="k">مين أحدث:</span> <span class="v">' + esc(newer) + '</span></div>';
+    html += '<div class="kv"><span class="k">savedAtMs — الجهاز / السحابة:</span> <span class="v">' + esc(lc && lc.at ? lc.at : '—') + ' / ' + esc(cloudAt || '—') + '</span></div>';
+
+    /* ٢) مفاتيح التعريف */
+    ['saidi_curr_user_v13', 'saidi_state_owner_v1', 'saidi_local_only_v1', 'saidi_identity_v592'].forEach(function (k) {
+      var v = lsRead(k);
+      var shown = v;
+      if (v && v.length > 300) shown = v.slice(0, 300) + '…';
+      html += '<div class="kv"><span class="k">' + esc(k) + ':</span> <span class="v">' + (v == null ? 'مش موجود' : esc(shown)) + '</span></div>';
+    });
+
+    /* ٣) أي مفتاح فيه club/career/save */
+    var hits = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k) continue;
+        if (/club|career|save/i.test(k) && ['saidi_club_data_v13'].indexOf(k) < 0) {
+          var val = lsRead(k);
+          hits.push(k + ' — ' + kbOf(val));
+        }
+      }
+    } catch (e) { hits.push('خطأ في قراءة المفاتيح: ' + (e.message || e)); }
+    html += '<div class="kv"><span class="k">مفاتيح فيها club/career/save:</span> <span class="v">' + (hits.length ? esc(hits.join(' · ')) : 'مفيش') + '</span></div>';
+
+    host.innerHTML = html;
+    try { var rr = document.getElementById('raw'); if (rr && S.last) { rr.textContent = JSON.stringify(S.last, null, 1); rr.style.display = ''; } } catch (e3) {}
+    if (S.last) S.last.local = {
+      clubRaw: rawClub ? rawClub.slice(0, 4000) : null,
+      club: lc, cloudName: cloudName, cloudId: cloudId, cloudAt: cloudAt, newer: newer,
+      identity: {
+        saidi_curr_user_v13: lsRead('saidi_curr_user_v13'),
+        saidi_state_owner_v1: lsRead('saidi_state_owner_v1'),
+        saidi_local_only_v1: lsRead('saidi_local_only_v1'),
+        saidi_identity_v592: lsRead('saidi_identity_v592')
+      },
+      keys: hits
+    };
   }
 
   function readOnce(user) {
