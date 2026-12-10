@@ -7670,6 +7670,8 @@ body.sm-fab-peek #sm-nav-fab{opacity:.95!important}
 })();
 </script>
 <script id="saidi-guard-594">
+try{var _q594=String((window.location&&window.location.search)||'');if(/[?&]failread=1/.test(_q594))window.__SAIDI_FAILREAD_594=true;if(/[?&]readok=1/.test(_q594))window.__SAIDI_READOK_594=true;}catch(_q594e){}
+
 /* ===== SAIDI-GUARD-594 — الفشل يوقف، مش يعدّي كأنه مستخدم جديد =====
    المشكلة: قراية الهوية من career_saves/<key> لو فشلت (permission-denied / شبكة /
    مهللة)، الكود القديم كان بيحط Ready = true ويكمّل → شاشة «اختار ناديك» كأن
@@ -7787,9 +7789,7 @@ body.sm-fab-peek #sm-nav-fab{opacity:.95!important}
         ['كود الخطأ', G.code || '—'],
         ['المستند موجود؟', G.exists === true ? 'أيوه' : (G.exists === false ? 'لأ' : 'مش معروف — القراية نفسها فشلت')],
         ['نادي السحابة', G.cloudClub ? (String(G.cloudClub) + (G.cloudClubId ? ' (' + G.cloudClubId + ')' : '')) : '—'],
-        ['جارد الكتابة', (function(){
-try{var _q594=String((window.location&&window.location.search)||'');if(/[?&]failread=1/.test(_q594))window.__SAIDI_FAILREAD_594=true;if(/[?&]readok=1/.test(_q594))window.__SAIDI_READOK_594=true;}catch(_q594e){}
- try { var f=window.__SAIDI_WRITE_GUARD_STAT; if(typeof f!=='function') return 'مفيش'; var st=f()||{}; return 'sharedBlocked=' + String(!!st.sharedBlocked) + ' · why=' + String((st.lastSharedBlock&&st.lastSharedBlock.why)||st.lastSharedBlockWhy||'—'); } catch(e){ return 'err'; } })()],
+        ['جارد الكتابة', (function(){ try { var f=window.__SAIDI_WRITE_GUARD_STAT; if(typeof f!=='function') return 'مفيش'; var st=f()||{}; return 'sharedBlocked=' + String(!!st.sharedBlocked) + ' · why=' + String((st.lastSharedBlock&&st.lastSharedBlock.why)||st.lastSharedBlockWhy||'—'); } catch(e){ return 'err'; } })()],
         ['saidi_state_owner_v1', (function(){ try { return String(localStorage.getItem('saidi_state_owner_v1')||'—'); } catch(e){ return 'err'; } })()],
         ['saidi_local_only_v1', (function(){ try { return String(localStorage.getItem('saidi_local_only_v1')||'—'); } catch(e){ return 'err'; } })()],
         ['الوقت', nowStr()]
