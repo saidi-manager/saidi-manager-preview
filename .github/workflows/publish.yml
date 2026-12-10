@@ -204,7 +204,6 @@ jobs:
           cp assets/three.min.js site/assets/three.min.js
           cp index.html site/index.html
           cp state.html site/state.html
-          cp diag.html site/diag.html
           cp manifest.json site/manifest.json
           cp saidi-audio-comm.js site/saidi-audio-comm.js
           cp saidi-name-tts.js site/saidi-name-tts.js
@@ -977,8 +976,8 @@ jobs:
           grep -o 'window.__saidiVersionFile=' site/version.js || true
           stat -c%s site/index.html
           md5sum site/index.html
-          test "$(stat -c%s site/index.html)" -eq 3385373
-          test "$(md5sum site/index.html | cut -d' ' -f1)" = "727df49ab5a70829c6b3a8acbb2d4ded"
+          test "$(stat -c%s site/index.html)" -eq 3385724
+          test "$(md5sum site/index.html | cut -d' ' -f1)" = "209686eb40402cd3bc3249a816743778"
           stat -c%s site/manifest.json
           md5sum site/manifest.json
           test "$(stat -c%s site/manifest.json)" -eq 897
@@ -1037,7 +1036,7 @@ jobs:
           stat -c%s site/version.json
           md5sum site/version.json
           test "$(stat -c%s site/version.json)" -eq 187
-          test "$(md5sum site/version.json | cut -d' ' -f1)" = "d74990fed4e507ddf2ede4e46ddda8f9"
+          test "$(md5sum site/version.json | cut -d' ' -f1)" = "96a9d7849c05b2de5d1d99a869e882c0"
           stat -c%s site/state.html
           md5sum site/state.html
           test "$(stat -c%s site/state.html)" -eq 6203
