@@ -16173,14 +16173,10 @@ body.lk-bonus-on main.sm-main{padding-bottom:150px}
   function roomSummary() {
     var sq = squad(), cap = captain(), vice = viceCaptain();
     var sp = function (key) { var p = byId(locker.setPieces[key]); return p ? p.name : 'مفيش'; };
+    /* SAIDI-HF615: بلوك الكابتن بقى قسم لوحده (#saidi-locker-cap) بيتحط قبل كارت الفريق،
+       وباقي الأوضة (#saidi-locker) بعد كارت الفريق. راجع capSummary(). */
     return '<div class="lk-panel">' +
-      '<div class="lk-phead"><div class="lk-ptitle">' + IC.band + ' ' + esc(T.cap) + '</div><div class="lk-pnote">' + (cap ? esc(cap.name) : 'من غير كابتن') + '</div></div>' +
-      '<div class="lk-cap"><div class="lk-cbadge">©</div><div><div class="lk-cname">' + esc(cap ? cap.name : T.capNone) +
-      (cap && isLeader(cap) ? '<span class="lk-chip">' + esc(T.capLead) + '</span>' : cap ? '<span class="lk-chip warn">لسه صغير</span>' : '') + '</div>' +
-      '<div class="lk-cmeta">' + (vice ? 'نايبه: ' + esc(vice.name) : 'مفيش نايب للكابتن') + '</div></div>' +
-      '<button class="lk-btn ghost" style="width:auto;margin-inline-start:auto;min-height:34px;font-size:11px;padding:0 10px" data-view="cap">غيّر</button></div>' +
-      '<div class="lk-note">' + esc(cap ? (isLeader(cap) ? T.capStable : T.capWeak) : T.capNone2) + '</div>' +
-      '<div class="lk-phead" style="margin-top:12px"><div class="lk-ptitle">' + IC.clip + ' ' + esc(T.sp) + '</div>' +
+      '<div class="lk-phead"><div class="lk-ptitle">' + IC.clip + ' ' + esc(T.sp) + '</div>' +
       '<button class="lk-btn ghost" style="width:auto;min-height:30px;font-size:10.5px;padding:0 9px" data-view="sp">عدّل</button></div>' +
       '<div class="lk-row"><span class="lk-lbl">' + esc(T.pen1) + '</span><span style="font-size:11.5px;font-weight:900">' + esc(sp('pen1')) + '</span></div>' +
       '<div class="lk-row"><span class="lk-lbl">' + esc(T.freeKick) + '</span><span style="font-size:11.5px;font-weight:900">' + esc(sp('freeKick')) + '</span></div>' +
@@ -16191,6 +16187,19 @@ body.lk-bonus-on main.sm-main{padding-bottom:150px}
       '<div class="lk-bk"><button type="button" data-view="bk">💾 نسخة احتياطية</button></div>' +
       '</div>';
   }
+  /* SAIDI-HF615: قسم الكابتن لوحده — بيتحقن قبل كارت الفريق */
+  function capSummary() {
+    var sq = squad(), cap = captain(), vice = viceCaptain();
+    return '<div class="lk-panel">' +
+      '<div class="lk-phead"><div class="lk-ptitle">' + IC.band + ' ' + esc(T.cap) + '</div><div class="lk-pnote">' + (cap ? esc(cap.name) : 'من غير كابتن') + '</div></div>' +
+      '<div class="lk-cap"><div class="lk-cbadge">©</div><div><div class="lk-cname">' + esc(cap ? cap.name : T.capNone) +
+      (cap && isLeader(cap) ? '<span class="lk-chip">' + esc(T.capLead) + '</span>' : cap ? '<span class="lk-chip warn">لسه صغير</span>' : '') + '</div>' +
+      '<div class="lk-cmeta">' + (vice ? 'نايبه: ' + esc(vice.name) : 'مفيش نايب للكابتن') + '</div></div>' +
+      '<button class="lk-btn ghost" style="width:auto;margin-inline-start:auto;min-height:34px;font-size:11px;padding:0 10px" data-view="cap">غيّر</button></div>' +
+      '<div class="lk-note">' + esc(cap ? (isLeader(cap) ? T.capStable : T.capWeak) : T.capNone2) + '</div>' +
+      '</div>';
+  }
+
   function captainPanel() {
     var cap = captain(), sq = squad();
     var opts = function (sel) {
@@ -16320,12 +16329,15 @@ body.lk-bonus-on main.sm-main{padding-bottom:150px}
     var c = getClub();
     if (!c || !Array.isArray(c.squad) || !c.squad.length) {
       host.innerHTML = '<div class="lk-panel"><div class="lk-ptitle">🚪 ' + esc(T.title) + '</div><div class="lk-note">اختار نادي الأول عشان أوضة اللبس تفتح.</div></div>';
+      var ch0 = document.getElementById('saidi-locker-cap'); if (ch0) ch0.innerHTML = '';
       return;
     }
     var h = refreshHarmony(false), k = kit();
     var gridPanel = '<div class="lk-panel"><div class="lk-phead"><div class="lk-ptitle">' + IC.shirt + ' ' + esc(T.lockers) + '</div><div class="lk-pnote">' + esc(c.squad.length + ' لاعب') + '</div></div>' +
       '<div class="lk-grid">' + c.squad.map(function (p) { return lockerCard(p, kitFor(p)); }).join('') + '</div>' +
       '<div class="lk-note">' + esc(T.lockersNote) + '</div></div>';
+    var capHost = document.getElementById('saidi-locker-cap');
+    if (capHost) capHost.innerHTML = capSummary();
     var list = view === 'cap' ? captainPanel() : view === 'sp' ? setPiecePanel() : view === 'lockers' ? gridPanel : view === 'bk' ? bkPanel() : roomSummary();
     host.innerHTML =
       '<div class="lk-head"><div class="lk-crest">' + crestHTML() + '</div>' +
@@ -16464,11 +16476,24 @@ body.lk-bonus-on main.sm-main{padding-bottom:150px}
   }
   function ensureSection(s) {
     if (!s) return null;
-    var host = document.getElementById('saidi-locker');
-    if (host && host.parentNode === s.main) {
-      if (host.style.display === 'none') host.style.display = '';
-      return host;
+    /* SAIDI-HF615: قسمين — الكابتن قبل كارت الفريق، وباقي أوضة اللبس بعده.
+       كارت الفريق نفسه مايتحركش من مكانه (React هو اللي بيرسمه). */
+    var wrap = null;
+    try { wrap = (s.hdr && s.hdr.closest) ? (s.hdr.closest('div.max-w-3xl') || s.hdr.parentElement) : null; } catch (eW) { wrap = null; }
+    var parent = wrap && wrap.parentNode ? wrap.parentNode : s.main;
+
+    var cap = document.getElementById('saidi-locker-cap');
+    if (!cap) {
+      cap = document.createElement('section');
+      cap.id = 'saidi-locker-cap';
+      cap.setAttribute('dir', 'rtl');
+      cap.addEventListener('click', onClick);
+      cap.addEventListener('change', onChange);
     }
+    if (wrap) { if (cap.parentNode !== parent || cap.nextSibling !== wrap) parent.insertBefore(cap, wrap); }
+    else if (!cap.parentNode) { if (s.main.firstChild) s.main.insertBefore(cap, s.main.firstChild); else s.main.appendChild(cap); }
+
+    var host = document.getElementById('saidi-locker');
     if (!host) {
       host = document.createElement('section');
       host.id = 'saidi-locker';
@@ -16476,7 +16501,10 @@ body.lk-bonus-on main.sm-main{padding-bottom:150px}
       host.addEventListener('click', onClick);
       host.addEventListener('change', onChange);
     }
-    if (s.main.firstChild && s.main.firstChild !== host) s.main.insertBefore(host, s.main.firstChild); else s.main.appendChild(host);
+    if (wrap) { if (host.parentNode !== parent || host.previousSibling !== wrap) parent.insertBefore(host, wrap.nextSibling); }
+    else if (host.parentNode !== s.main) s.main.appendChild(host);
+    if (host.style.display === 'none') host.style.display = '';
+    if (cap.style.display === 'none') cap.style.display = '';
     render();
     return host;
   }
