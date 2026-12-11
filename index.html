@@ -29262,10 +29262,16 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
         var row = map[k];
         if (!row || typeof row !== 'object') return;
         var inSq = !!names[norm(row.name)];
-        if (!inSq || badRate(row.rating)) {
+        /* SAIDI-B615AF: صفوف الفرق التانية ما تتلمسش — التنضيف بس لصفوف ناديي */
+        var _mine = norm(row.team) === norm((st.club && st.club.name) || '');
+        if (_mine && !inSq) {
+          row.notInSquad = true; row.name = ''; row.team = ''; row.goals = 0; row.assists = 0;
+          row.cardFixedAt = Date.now(); changed = true; LOG.cardFixed++;
+          return;
+        }
+        if (badRate(row.rating)) {
           if (row.rating != null) row.ratingBadRaw = row.rating;
           row.rating = 0;
-          if (!inSq) { row.notInSquad = true; row.name = ''; row.team = ''; row.goals = 0; row.assists = 0; }
           row.cardFixedAt = Date.now();
           changed = true;
           LOG.cardFixed++;
