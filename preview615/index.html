@@ -23101,6 +23101,7 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
       if (!act) return;
       if (act === 'close') b.classList.remove('on');
       else if (act === 'create') doCreate();
+      else if (act === 'create2') doCreate2();
       else if (act === 'join') doJoin(t.getAttribute('data-id'));
       else if (act === 'open') openLeague(t.getAttribute('data-id'));
       else if (act === 'confirm') doSubmit(t);
@@ -23111,9 +23112,30 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
   function body() { return box().querySelector('.body'); }
   function say(msg) { var d = body(); var m = el('div', 'msg', msg); d.insertBefore(m, d.firstChild); }
 
+  /* SAIDI-LEAGUEFORM615: نموذج داخلي بدل prompt */
+  function _lgInp(id,type,val,ph){var i=document.createElement('input');i.id=id;i.type=type;i.value=val||'';if(ph)i.placeholder=ph;
+    i.style.cssText='width:100%;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #2a5b8f;background:#0b1a2b;color:#e8f1ff;margin-bottom:8px;font-size:14px';return i;}
   function doCreate() {
-    var nm = prompt('اسم الدوري؟'); if (!nm) return;
-    var cc = prompt('عدد الأندية؟ (٢–٤٠)', '20');
+    var d = body(); d.innerHTML='';
+    var c = el('div','card');
+    c.appendChild(el('div',null,'اسم الدوري:'));
+    c.appendChild(_lgInp('sl615-name','text','','مثال: دوري الكوتشين — أسبوع ١'));
+    c.appendChild(el('div',null,'عدد الأندية (٢–٤٠):'));
+    c.appendChild(_lgInp('sl615-cc','number','20'));
+    var ok=el('button','p','اعمل الدوري'); ok.setAttribute('data-act','create2'); c.appendChild(ok);
+    var bk=el('button',null,'رجوع'); bk.setAttribute('data-act','back'); c.appendChild(bk);
+    d.appendChild(c);
+    try{var f=document.getElementById('sl615-name');if(f)f.focus();}catch(e){}
+  }
+  function doCreate2() {
+    var nm=String((document.getElementById('sl615-name')||{}).value||'').trim();
+    var cc=Number((document.getElementById('sl615-cc')||{}).value||20);
+    if(nm.length<2){say('اسم الدوري قصير.');return;}
+    if(!(cc>=2&&cc<=40)){say('عدد الأندية لازم بين ٢ و٤٠.');return;}
+    L.createLeague(nm,cc).then(function(){say('اتعمل الدوري.');st.league=null;render();})
+      .catch(function(e){say('مقدرتش أعمل الدوري: '+(e&&(e.code||e.message)||e));});
+  }
+  function _unusedCreateOld() {
     L.createLeague(nm, cc).then(function () { say('اتعمل الدوري.'); render(); })
       .catch(function (e) { say('مقدرتش أعمل الدوري: ' + (e && (e.code || e.message) || e)); });
   }
