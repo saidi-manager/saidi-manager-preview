@@ -23321,10 +23321,11 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
     if (!fixtures.length) { LOG.err = 'no-fixtures'; return null; }
     var myClub = (ctx && ctx.myClub) || (s && s.club && s.club.name) || '';
     var mySquad = (ctx && ctx.mySquad) || (s && s.club && s.club.squad) || [];
-    var gT = {}, aT = {}, rounds = {}, totalG = 0, totalA = 0;
+    var gT = {}, aT = {}, rounds = {}, totalG = 0, totalA = 0, expectedG = 0;
 
     fixtures.forEach(function(f){
       var sc = scoreOf(f); if (!sc) return;
+      expectedG += (sc[0] | 0) + (sc[1] | 0);
       var rn = num(f.roundNo) || 0;
       var home = String(f.home || ''), away = String(f.away || '');
       var pair = [home, away].slice().sort();
@@ -23340,7 +23341,7 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
         var r = rngFrom(seed ^ (side ? 0x9e3779b9 : 0x85ebca6b));
         var used = {};
         for (var g = 0; g < need; g++) {
-          var nm = pick(pools[side], r, used);
+          var nm = pick(pools[side], r, used) || nameOf(pools[side][0]);
           if (!nm) break;
           used[nm] = 1;
           var gk = teams[side] + '|' + nm;
@@ -23363,6 +23364,9 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
     }
 
     var gRows = rows(gT, 'goals'), aRows = rows(aT, 'assists');
+    LOG.expected = expectedG;
+    /* SAIDI-B615U: ممنوع نعرض جدول ناقص — مجموع الأهداف لازم يساوي مجموع أهداف الجولات بالحرف */
+    if (totalG !== expectedG) { LOG.err = 'goal-sum-mismatch'; return false; }
     LOG.fixtures = fixtures.length; LOG.rounds = Object.keys(rounds).length;
     LOG.rows = gRows.length; LOG.assists = aRows.length; LOG.goals = totalG;
 
