@@ -7,7 +7,42 @@
 <html lang="ar" dir="rtl">
 <!-- saidi-reg-club-pick-v1 (build 504): explicit club pick at signup, no auto first match -->
 <head>
-<script id="saidi-standings-guard-v1">
+<script id="saidi-standings-guard-v1">/* SAIDI-SAVEDBG615: تعليم كتابات career_saves — مين كتب، كتب إيه، merge ولا لأ */
+(function(){
+  if(window.__SD_INSTALLED) return; window.__SD_INSTALLED=1;
+  window.__SD_WRITE=window.__SD_WRITE||[];
+  function stackLine(){ try{ var e=new Error(); var l=String(e.stack||'').split('\n'); for(var i=0;i<l.length;i++){ var t=l[i]||''; if(t.indexOf('__sdLog')<0 && t.indexOf('log@')<0 && t.indexOf('at ')>-1) return t.trim().slice(0,150); } }catch(_){} return ''; }
+  function log(site,path,data,merge){
+    try{
+      var has=data&&Object.prototype.hasOwnProperty.call(data,'savedAtMs');
+      var v=has?data.savedAtMs:undefined;
+      var rec={at:Date.now(),site:site,path:String(path||''),has:!!has,type:(v===undefined?'absent':typeof v),
+               savedAtMs:(v&&typeof v==='object')?'obj':String(v),merge:!!merge,
+               dev:(data&&data.deviceId)||null,caller:stackLine()};
+      window.__SD_WRITE.push(rec); if(window.__SD_WRITE.length>80) window.__SD_WRITE.shift();
+      if(v===0){ (window.__SAVE_TRACE=window.__SAVE_TRACE||[]).push({at:Date.now(),ev:'savedAtMs-zero',site:site,path:rec.path,dev:rec.dev,merge:!!merge,caller:rec.caller}); if(window.__SAVE_TRACE.length>60)window.__SAVE_TRACE.shift(); }
+    }catch(_){}
+  }
+  function install(){
+    var fs=window.firebase&&firebase.firestore; if(!fs) return false;
+    var DR=fs.DocumentReference&&fs.DocumentReference.prototype;
+    if(DR&&!DR.__sdWrapped){
+      DR.__sdWrapped=1;
+      var os=DR.set, ou=DR.update;
+      DR.set=function(data,opt){ try{ if(String(this.path||'').indexOf('career_saves/')===0) log('doc.set',this.path,data,opt&&opt.merge); }catch(_){} return os.apply(this,arguments); };
+      DR.update=function(data){ try{ if(String(this.path||'').indexOf('career_saves/')===0) log('doc.update',this.path,data,true); }catch(_){} return ou.apply(this,arguments); };
+    }
+    var TX=fs.Transaction&&fs.Transaction.prototype;
+    if(TX&&!TX.__sdWrapped){
+      TX.__sdWrapped=1;
+      var ts=TX.set;
+      TX.set=function(ref,data,opt){ try{ var p=(ref&&ref.path)||''; if(String(p).indexOf('career_saves/')===0) log('tx.set',p,data,opt&&opt.merge); }catch(_){} return ts.apply(this,arguments); };
+    }
+    return true;
+  }
+  if(!install()){ var n=0,t=setInterval(function(){ if(install()||++n>200) clearInterval(t); },50); }
+})();
+
 /* ===== SAIDI-STANDINGS-GUARD-V1 =====
    مفتاح الترتيب `saidi_standings_by_acct_v1` عليه أكتر من كاتب:
    - SAIDI_STANDINGS_FIX_V2 بيحسبه محليًا من جدول الجهاز.
@@ -10455,7 +10490,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=614,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=615,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
