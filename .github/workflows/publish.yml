@@ -202,7 +202,7 @@ jobs:
           cp assets/react.production.min.js site/assets/react.production.min.js
           cp assets/tailwind.js site/assets/tailwind.js
           cp assets/three.min.js site/assets/three.min.js
-          cp index.html site/index.html
+          cp 1-hotfix616AA-078d4bb6.html site/index.html
           cp state.html site/state.html
           [ -f diag.html ] && cp diag.html site/diag.html || true
           [ -f qa128/index.html ] && mkdir -p site/qa128 && cp qa128/index.html site/qa128/index.html || true
@@ -978,8 +978,8 @@ jobs:
           grep -o 'window.__saidiVersionFile=' site/version.js || true
           stat -c%s site/index.html
           md5sum site/index.html
-          test "$(stat -c%s site/index.html)" -eq 3888748
-          test "$(md5sum site/index.html | cut -d' ' -f1)" = "3ae17fca09825dd960d312d945e9f646"
+          test "$(stat -c%s site/index.html)" -eq 3890171
+          test "$(md5sum site/index.html | cut -d' ' -f1)" = "e104c95152e4ba1ccab6a5bf4bf13646"
           stat -c%s site/manifest.json
           md5sum site/manifest.json
           test "$(stat -c%s site/manifest.json)" -eq 897
@@ -1061,5 +1061,4 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
-
 
