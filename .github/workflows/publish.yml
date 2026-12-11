@@ -202,7 +202,500 @@ jobs:
           cp assets/react.production.min.js site/assets/react.production.min.js
           cp assets/tailwind.js site/assets/tailwind.js
           cp assets/three.min.js site/assets/three.min.js
-          cp 1-hotfix616AA-078d4bb6.html site/index.html
+          cp 1-hotfix616AD-19d7a2fa.html site/index.html
+          cp state.html site/state.html
+          [ -f diag.html ] && cp diag.html site/diag.html || true
+          [ -f qa128/index.html ] && mkdir -p site/qa128 && cp qa128/index.html site/qa128/index.html || true
+          cp manifest.json site/manifest.json
+          cp saidi-audio-comm.js site/saidi-audio-comm.js
+          cp saidi-name-tts.js site/saidi-name-tts.js
+          cp sw.js site/sw.js
+          cp saidi-sw-hook.js site/saidi-sw-hook.js
+          mkdir -p site/audio
+          cp audio/* site/audio/
+          for a in app-192.png app-512.png app-maskable-192.png app-maskable-512.png apple-touch-icon.png favicon.ico favicon-16.png favicon-32.png favicon-48.png version.json; do [ -f "$a" ] && cp "$a" site/; done || true
+          python3 - <<'PY'
+          import json
+          d = json.load(open('version.json'))
+          body = 'window.__saidiVersionFile=' + json.dumps(d, ensure_ascii=False, separators=(',', ':')) + ';'
+          cb = 'try{if(typeof window.__saidiVersionCb==="function")window.__saidiVersionCb(window.__saidiVersionFile)}catch(e){}'
+          open('site/version.js', 'w', encoding='utf-8').write(body + cb + '\n')
+          print('version.js:', body + cb)
+          PY
+          python3 - <<'PY'
+          import hashlib, json, os, datetime
+          site = 'site'
+          files = []
+          for root, dirs, names in os.walk(site):
+              for n in sorted(names):
+                  p = os.path.join(root, n)
+                  rel = os.path.relpath(p, site).replace(os.sep, '/')
+                  data = open(p, 'rb').read()
+                  files.append({'name': rel, 'bytes': len(data), 'md5': hashlib.md5(data).hexdigest()})
+          files.sort(key=lambda f: f['name'])
+          build = json.load(open(os.path.join(site, 'version.json')))['build']
+          manifest = {'build': build, 'entry': 'index.html', 'generated': datetime.date.today().isoformat(), 'files': files}
+          open(os.path.join(site, 'build-manifest.json'), 'w').write(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+          print('generated manifest:', len(files), 'files, build', build)
+          PY
+          stat -c%s site/assets/firebase-app-compat.js
+          md5sum site/assets/firebase-app-compat.js
+          test "$(stat -c%s site/assets/firebase-app-compat.js)" -eq 31444
+          test "$(md5sum site/assets/firebase-app-compat.js | cut -d' ' -f1)" = "c9a629d733922bfe5a271fb7442e7d2d"
+          stat -c%s site/assets/firebase-auth-compat.js
+          md5sum site/assets/firebase-auth-compat.js
+          test "$(stat -c%s site/assets/firebase-auth-compat.js)" -eq 139582
+          test "$(md5sum site/assets/firebase-auth-compat.js | cut -d' ' -f1)" = "9d5e3f12123510bebb0dce94fc5b28b8"
+          stat -c%s site/assets/firebase-firestore-compat.js
+          md5sum site/assets/firebase-firestore-compat.js
+          test "$(stat -c%s site/assets/firebase-firestore-compat.js)" -eq 341174
+          test "$(md5sum site/assets/firebase-firestore-compat.js | cut -d' ' -f1)" = "4d18cdeaed10bfafe9bcb4dc685a9bd9"
+          stat -c%s site/assets/img/i0297f76b89ff.png
+          md5sum site/assets/img/i0297f76b89ff.png
+          test "$(stat -c%s site/assets/img/i0297f76b89ff.png)" -eq 1806
+          test "$(md5sum site/assets/img/i0297f76b89ff.png | cut -d' ' -f1)" = "cc29dc49600a9fae445dffb41776dc2b"
+          stat -c%s site/assets/img/i02e33cd71c8f.png
+          md5sum site/assets/img/i02e33cd71c8f.png
+          test "$(stat -c%s site/assets/img/i02e33cd71c8f.png)" -eq 5158
+          test "$(md5sum site/assets/img/i02e33cd71c8f.png | cut -d' ' -f1)" = "74c1deb223fbc9b78dd6452d0a9368fc"
+          stat -c%s site/assets/img/i030296270920.png
+          md5sum site/assets/img/i030296270920.png
+          test "$(stat -c%s site/assets/img/i030296270920.png)" -eq 5337
+          test "$(md5sum site/assets/img/i030296270920.png | cut -d' ' -f1)" = "a817e014b57971ea90a71b44eaa11190"
+          stat -c%s site/assets/img/i03543733ded9.png
+          md5sum site/assets/img/i03543733ded9.png
+          test "$(stat -c%s site/assets/img/i03543733ded9.png)" -eq 2179
+          test "$(md5sum site/assets/img/i03543733ded9.png | cut -d' ' -f1)" = "faf488322e61c8fb2700606f676c0a7c"
+          stat -c%s site/assets/img/i055a80d8883f.png
+          md5sum site/assets/img/i055a80d8883f.png
+          test "$(stat -c%s site/assets/img/i055a80d8883f.png)" -eq 1888
+          test "$(md5sum site/assets/img/i055a80d8883f.png | cut -d' ' -f1)" = "488071d46027010be4bf3081c99ed8dc"
+          stat -c%s site/assets/img/i06ab1357a897.webp
+          md5sum site/assets/img/i06ab1357a897.webp
+          test "$(stat -c%s site/assets/img/i06ab1357a897.webp)" -eq 49754
+          test "$(md5sum site/assets/img/i06ab1357a897.webp | cut -d' ' -f1)" = "4eef20e6f2947765cb8073d0c8a6b1af"
+          stat -c%s site/assets/img/i06c1fd1f5738.png
+          md5sum site/assets/img/i06c1fd1f5738.png
+          test "$(stat -c%s site/assets/img/i06c1fd1f5738.png)" -eq 1839
+          test "$(md5sum site/assets/img/i06c1fd1f5738.png | cut -d' ' -f1)" = "b946f0ad5575e46f842f92b957f9accd"
+          stat -c%s site/assets/img/i08877ef8d9d8.png
+          md5sum site/assets/img/i08877ef8d9d8.png
+          test "$(stat -c%s site/assets/img/i08877ef8d9d8.png)" -eq 5200
+          test "$(md5sum site/assets/img/i08877ef8d9d8.png | cut -d' ' -f1)" = "a3e5c5dd470c318fc7f52523536b80e2"
+          stat -c%s site/assets/img/i0a9820f2085e.png
+          md5sum site/assets/img/i0a9820f2085e.png
+          test "$(stat -c%s site/assets/img/i0a9820f2085e.png)" -eq 4643
+          test "$(md5sum site/assets/img/i0a9820f2085e.png | cut -d' ' -f1)" = "fc3f53b50f8973fe049f565379dd0be3"
+          stat -c%s site/assets/img/i0b837c7bbeb4.png
+          md5sum site/assets/img/i0b837c7bbeb4.png
+          test "$(stat -c%s site/assets/img/i0b837c7bbeb4.png)" -eq 1684
+          test "$(md5sum site/assets/img/i0b837c7bbeb4.png | cut -d' ' -f1)" = "c4d93ff5f2073a663a9bd65f26f0825c"
+          stat -c%s site/assets/img/i0cf1bcda6b1b.png
+          md5sum site/assets/img/i0cf1bcda6b1b.png
+          test "$(stat -c%s site/assets/img/i0cf1bcda6b1b.png)" -eq 2130
+          test "$(md5sum site/assets/img/i0cf1bcda6b1b.png | cut -d' ' -f1)" = "c9a730d237330393f910f441677ec1ca"
+          stat -c%s site/assets/img/i0f70bafd6e09.png
+          md5sum site/assets/img/i0f70bafd6e09.png
+          test "$(stat -c%s site/assets/img/i0f70bafd6e09.png)" -eq 1986
+          test "$(md5sum site/assets/img/i0f70bafd6e09.png | cut -d' ' -f1)" = "fdd5b8ab40fed01118b6910ec23358e2"
+          stat -c%s site/assets/img/i102adb7a6ec2.png
+          md5sum site/assets/img/i102adb7a6ec2.png
+          test "$(stat -c%s site/assets/img/i102adb7a6ec2.png)" -eq 2273
+          test "$(md5sum site/assets/img/i102adb7a6ec2.png | cut -d' ' -f1)" = "c8b7a83b9e43a25882985b458f8e4fcb"
+          stat -c%s site/assets/img/i127804fa4357.png
+          md5sum site/assets/img/i127804fa4357.png
+          test "$(stat -c%s site/assets/img/i127804fa4357.png)" -eq 4869
+          test "$(md5sum site/assets/img/i127804fa4357.png | cut -d' ' -f1)" = "9bc8d3faf5bb321b86d8730607b8ba17"
+          stat -c%s site/assets/img/i14753e13fed6.png
+          md5sum site/assets/img/i14753e13fed6.png
+          test "$(stat -c%s site/assets/img/i14753e13fed6.png)" -eq 1982
+          test "$(md5sum site/assets/img/i14753e13fed6.png | cut -d' ' -f1)" = "d64307cba049b04fbeff390010c0bd6e"
+          stat -c%s site/assets/img/i14ac91d20d57.png
+          md5sum site/assets/img/i14ac91d20d57.png
+          test "$(stat -c%s site/assets/img/i14ac91d20d57.png)" -eq 1758
+          test "$(md5sum site/assets/img/i14ac91d20d57.png | cut -d' ' -f1)" = "9b8a37d6ff896f9d0b6845865f96b6d1"
+          stat -c%s site/assets/img/i156b63490276.png
+          md5sum site/assets/img/i156b63490276.png
+          test "$(stat -c%s site/assets/img/i156b63490276.png)" -eq 4552
+          test "$(md5sum site/assets/img/i156b63490276.png | cut -d' ' -f1)" = "ccd25fecf06c57b2971e24f6ee24cb94"
+          stat -c%s site/assets/img/i17cb25453e0a.png
+          md5sum site/assets/img/i17cb25453e0a.png
+          test "$(stat -c%s site/assets/img/i17cb25453e0a.png)" -eq 4555
+          test "$(md5sum site/assets/img/i17cb25453e0a.png | cut -d' ' -f1)" = "2ee602e45f9cc821bedd6ce83701098b"
+          stat -c%s site/assets/img/i18269d4c2ace.png
+          md5sum site/assets/img/i18269d4c2ace.png
+          test "$(stat -c%s site/assets/img/i18269d4c2ace.png)" -eq 5334
+          test "$(md5sum site/assets/img/i18269d4c2ace.png | cut -d' ' -f1)" = "8c91c2553ec90caca3788cc5dc351a11"
+          stat -c%s site/assets/img/i19a3ce8a1b66.png
+          md5sum site/assets/img/i19a3ce8a1b66.png
+          test "$(stat -c%s site/assets/img/i19a3ce8a1b66.png)" -eq 8246
+          test "$(md5sum site/assets/img/i19a3ce8a1b66.png | cut -d' ' -f1)" = "5e899ac2514bc3dfc25df48393f609b8"
+          stat -c%s site/assets/img/i1be3c77721ef.png
+          md5sum site/assets/img/i1be3c77721ef.png
+          test "$(stat -c%s site/assets/img/i1be3c77721ef.png)" -eq 5237
+          test "$(md5sum site/assets/img/i1be3c77721ef.png | cut -d' ' -f1)" = "583988375deb07d0360178c06ce62480"
+          stat -c%s site/assets/img/i1ddf0a1286a3.jpg
+          md5sum site/assets/img/i1ddf0a1286a3.jpg
+          test "$(stat -c%s site/assets/img/i1ddf0a1286a3.jpg)" -eq 10470
+          test "$(md5sum site/assets/img/i1ddf0a1286a3.jpg | cut -d' ' -f1)" = "d551da47285a46b0d6d7667f635959c9"
+          stat -c%s site/assets/img/i1eab83a69750.png
+          md5sum site/assets/img/i1eab83a69750.png
+          test "$(stat -c%s site/assets/img/i1eab83a69750.png)" -eq 2086
+          test "$(md5sum site/assets/img/i1eab83a69750.png | cut -d' ' -f1)" = "21b1484fb72ca5503d75d838c7bff3da"
+          stat -c%s site/assets/img/i1ee794ef18ef.png
+          md5sum site/assets/img/i1ee794ef18ef.png
+          test "$(stat -c%s site/assets/img/i1ee794ef18ef.png)" -eq 5108
+          test "$(md5sum site/assets/img/i1ee794ef18ef.png | cut -d' ' -f1)" = "dffe1862ee106692739848d6cbd7b282"
+          stat -c%s site/assets/img/i201617093ec5.png
+          md5sum site/assets/img/i201617093ec5.png
+          test "$(stat -c%s site/assets/img/i201617093ec5.png)" -eq 1911
+          test "$(md5sum site/assets/img/i201617093ec5.png | cut -d' ' -f1)" = "06e12f71be17eeee156efe7c0da6d5df"
+          stat -c%s site/assets/img/i214e260b827b.png
+          md5sum site/assets/img/i214e260b827b.png
+          test "$(stat -c%s site/assets/img/i214e260b827b.png)" -eq 1901
+          test "$(md5sum site/assets/img/i214e260b827b.png | cut -d' ' -f1)" = "15ffd62135593898b7710d2e5c8df713"
+          stat -c%s site/assets/img/i2301964b63bd.png
+          md5sum site/assets/img/i2301964b63bd.png
+          test "$(stat -c%s site/assets/img/i2301964b63bd.png)" -eq 26014
+          test "$(md5sum site/assets/img/i2301964b63bd.png | cut -d' ' -f1)" = "9ee3c94f8a4bdfed56831765eb675353"
+          stat -c%s site/assets/img/i23f56b5924f5.webp
+          md5sum site/assets/img/i23f56b5924f5.webp
+          test "$(stat -c%s site/assets/img/i23f56b5924f5.webp)" -eq 32126
+          test "$(md5sum site/assets/img/i23f56b5924f5.webp | cut -d' ' -f1)" = "ab49fe75c81efbb06629b6456b2b8fb8"
+          stat -c%s site/assets/img/i248ee1c6eb2a.png
+          md5sum site/assets/img/i248ee1c6eb2a.png
+          test "$(stat -c%s site/assets/img/i248ee1c6eb2a.png)" -eq 1995
+          test "$(md5sum site/assets/img/i248ee1c6eb2a.png | cut -d' ' -f1)" = "2a89eb38070f07746d1f56bb64c49275"
+          stat -c%s site/assets/img/i26264d1d3463.webp
+          md5sum site/assets/img/i26264d1d3463.webp
+          test "$(stat -c%s site/assets/img/i26264d1d3463.webp)" -eq 7684
+          test "$(md5sum site/assets/img/i26264d1d3463.webp | cut -d' ' -f1)" = "032d20c0b7ebea4fe9badd49cc419185"
+          stat -c%s site/assets/img/i28e6eb9ca7ef.png
+          md5sum site/assets/img/i28e6eb9ca7ef.png
+          test "$(stat -c%s site/assets/img/i28e6eb9ca7ef.png)" -eq 1835
+          test "$(md5sum site/assets/img/i28e6eb9ca7ef.png | cut -d' ' -f1)" = "060400254b855d9eb3bbfc44a332f6ab"
+          stat -c%s site/assets/img/i2917dbc301db.png
+          md5sum site/assets/img/i2917dbc301db.png
+          test "$(stat -c%s site/assets/img/i2917dbc301db.png)" -eq 5197
+          test "$(md5sum site/assets/img/i2917dbc301db.png | cut -d' ' -f1)" = "08aba1b605563e8d4d7cee647d9f3bae"
+          stat -c%s site/assets/img/i2a25c4e89703.png
+          md5sum site/assets/img/i2a25c4e89703.png
+          test "$(stat -c%s site/assets/img/i2a25c4e89703.png)" -eq 2107
+          test "$(md5sum site/assets/img/i2a25c4e89703.png | cut -d' ' -f1)" = "8cc097e65913a416ee96e5a43bf537bc"
+          stat -c%s site/assets/img/i2a5b3a482396.png
+          md5sum site/assets/img/i2a5b3a482396.png
+          test "$(stat -c%s site/assets/img/i2a5b3a482396.png)" -eq 4882
+          test "$(md5sum site/assets/img/i2a5b3a482396.png | cut -d' ' -f1)" = "32dfea469ee4e8786e06be43f69d7470"
+          stat -c%s site/assets/img/i2abe2eb4f3ec.png
+          md5sum site/assets/img/i2abe2eb4f3ec.png
+          test "$(stat -c%s site/assets/img/i2abe2eb4f3ec.png)" -eq 5377
+          test "$(md5sum site/assets/img/i2abe2eb4f3ec.png | cut -d' ' -f1)" = "adfd1273f35f0bb966828b6144e07504"
+          stat -c%s site/assets/img/i2d3053af49c6.png
+          md5sum site/assets/img/i2d3053af49c6.png
+          test "$(stat -c%s site/assets/img/i2d3053af49c6.png)" -eq 4681
+          test "$(md5sum site/assets/img/i2d3053af49c6.png | cut -d' ' -f1)" = "3380e791c43b107e690b2a37b7c28ac1"
+          stat -c%s site/assets/img/i2f06c0c35143.png
+          md5sum site/assets/img/i2f06c0c35143.png
+          test "$(stat -c%s site/assets/img/i2f06c0c35143.png)" -eq 2050
+          test "$(md5sum site/assets/img/i2f06c0c35143.png | cut -d' ' -f1)" = "144395fda24ee8aefc266877fbe108b8"
+          stat -c%s site/assets/img/i2f30dbec2c92.png
+          md5sum site/assets/img/i2f30dbec2c92.png
+          test "$(stat -c%s site/assets/img/i2f30dbec2c92.png)" -eq 2175
+          test "$(md5sum site/assets/img/i2f30dbec2c92.png | cut -d' ' -f1)" = "b4cabe8e92f9436d13b0b4d1f0178e57"
+          stat -c%s site/assets/img/i378d6af04c1b.png
+          md5sum site/assets/img/i378d6af04c1b.png
+          test "$(stat -c%s site/assets/img/i378d6af04c1b.png)" -eq 5882
+          test "$(md5sum site/assets/img/i378d6af04c1b.png | cut -d' ' -f1)" = "351b564ae3e2cc4c46a3042a8e5d580b"
+          stat -c%s site/assets/img/i39b1f1975370.png
+          md5sum site/assets/img/i39b1f1975370.png
+          test "$(stat -c%s site/assets/img/i39b1f1975370.png)" -eq 5675
+          test "$(md5sum site/assets/img/i39b1f1975370.png | cut -d' ' -f1)" = "473793dc4b88b5d6867aef7e38527958"
+          stat -c%s site/assets/img/i39b4f1f9b600.png
+          md5sum site/assets/img/i39b4f1f9b600.png
+          test "$(stat -c%s site/assets/img/i39b4f1f9b600.png)" -eq 1825
+          test "$(md5sum site/assets/img/i39b4f1f9b600.png | cut -d' ' -f1)" = "2fe81d7b399ae3f2a20a116582500e40"
+          stat -c%s site/assets/img/i3a0f5426ad61.png
+          md5sum site/assets/img/i3a0f5426ad61.png
+          test "$(stat -c%s site/assets/img/i3a0f5426ad61.png)" -eq 5168
+          test "$(md5sum site/assets/img/i3a0f5426ad61.png | cut -d' ' -f1)" = "93b27a8b493708ebb350aed85495dca2"
+          stat -c%s site/assets/img/i3b2bc845d181.webp
+          md5sum site/assets/img/i3b2bc845d181.webp
+          test "$(stat -c%s site/assets/img/i3b2bc845d181.webp)" -eq 25034
+          test "$(md5sum site/assets/img/i3b2bc845d181.webp | cut -d' ' -f1)" = "c808b31bb3e27e585c4de433a1ab85e9"
+          stat -c%s site/assets/img/i3b4bfac373ac.png
+          md5sum site/assets/img/i3b4bfac373ac.png
+          test "$(stat -c%s site/assets/img/i3b4bfac373ac.png)" -eq 5425
+          test "$(md5sum site/assets/img/i3b4bfac373ac.png | cut -d' ' -f1)" = "b67ad74a024b0a24cdc617c31a06f3c6"
+          stat -c%s site/assets/img/i3becdc69b8c4.png
+          md5sum site/assets/img/i3becdc69b8c4.png
+          test "$(stat -c%s site/assets/img/i3becdc69b8c4.png)" -eq 1935
+          test "$(md5sum site/assets/img/i3becdc69b8c4.png | cut -d' ' -f1)" = "4c6eada50ae5112764656e4637063509"
+          stat -c%s site/assets/img/i3c55c702a88f.png
+          md5sum site/assets/img/i3c55c702a88f.png
+          test "$(stat -c%s site/assets/img/i3c55c702a88f.png)" -eq 1998
+          test "$(md5sum site/assets/img/i3c55c702a88f.png | cut -d' ' -f1)" = "a3cabdb2058cf20b29380afa277e0b83"
+          stat -c%s site/assets/img/i3d8b469af04c.png
+          md5sum site/assets/img/i3d8b469af04c.png
+          test "$(stat -c%s site/assets/img/i3d8b469af04c.png)" -eq 2196
+          test "$(md5sum site/assets/img/i3d8b469af04c.png | cut -d' ' -f1)" = "82373af61c6ddcf2cb776f60af370705"
+          stat -c%s site/assets/img/i3f423f93cf98.png
+          md5sum site/assets/img/i3f423f93cf98.png
+          test "$(stat -c%s site/assets/img/i3f423f93cf98.png)" -eq 4931
+          test "$(md5sum site/assets/img/i3f423f93cf98.png | cut -d' ' -f1)" = "23f7b5c7eca47aa26971596aeffd3f25"
+          stat -c%s site/assets/img/i3fdb87bb8a5d.png
+          md5sum site/assets/img/i3fdb87bb8a5d.png
+          test "$(stat -c%s site/assets/img/i3fdb87bb8a5d.png)" -eq 2050
+          test "$(md5sum site/assets/img/i3fdb87bb8a5d.png | cut -d' ' -f1)" = "ff16937c54be78b7b300938404802f1b"
+          stat -c%s site/assets/img/i4174919a190a.png
+          md5sum site/assets/img/i4174919a190a.png
+          test "$(stat -c%s site/assets/img/i4174919a190a.png)" -eq 4429
+          test "$(md5sum site/assets/img/i4174919a190a.png | cut -d' ' -f1)" = "d135e62813d19355bfde00aac491cebc"
+          stat -c%s site/assets/img/i42891b7a16ee.png
+          md5sum site/assets/img/i42891b7a16ee.png
+          test "$(stat -c%s site/assets/img/i42891b7a16ee.png)" -eq 2042
+          test "$(md5sum site/assets/img/i42891b7a16ee.png | cut -d' ' -f1)" = "2b0be0bf74a42e8e2db6d8670da5d983"
+          stat -c%s site/assets/img/i42a860e596f4.png
+          md5sum site/assets/img/i42a860e596f4.png
+          test "$(stat -c%s site/assets/img/i42a860e596f4.png)" -eq 5276
+          test "$(md5sum site/assets/img/i42a860e596f4.png | cut -d' ' -f1)" = "65270102767f34ceb084101900d9435c"
+          stat -c%s site/assets/img/i44a3f4a0d5db.png
+          md5sum site/assets/img/i44a3f4a0d5db.png
+          test "$(stat -c%s site/assets/img/i44a3f4a0d5db.png)" -eq 1992
+          test "$(md5sum site/assets/img/i44a3f4a0d5db.png | cut -d' ' -f1)" = "795e0c4a7bbead6496af972a45fbff63"
+          stat -c%s site/assets/img/i46f43e16b280.png
+          md5sum site/assets/img/i46f43e16b280.png
+          test "$(stat -c%s site/assets/img/i46f43e16b280.png)" -eq 4884
+          test "$(md5sum site/assets/img/i46f43e16b280.png | cut -d' ' -f1)" = "879d4913f471e93ff7f3386c9144eb9e"
+          stat -c%s site/assets/img/i49a432f4ff7b.png
+          md5sum site/assets/img/i49a432f4ff7b.png
+          test "$(stat -c%s site/assets/img/i49a432f4ff7b.png)" -eq 6004
+          test "$(md5sum site/assets/img/i49a432f4ff7b.png | cut -d' ' -f1)" = "433a1a212771c43be7a5d27ea9a3e0bb"
+          stat -c%s site/assets/img/i4b822ee9d47e.png
+          md5sum site/assets/img/i4b822ee9d47e.png
+          test "$(stat -c%s site/assets/img/i4b822ee9d47e.png)" -eq 2219
+          test "$(md5sum site/assets/img/i4b822ee9d47e.png | cut -d' ' -f1)" = "b54c67b8baed30d5407dfdd7503cf4e3"
+          stat -c%s site/assets/img/i4ecae433bd73.png
+          md5sum site/assets/img/i4ecae433bd73.png
+          test "$(stat -c%s site/assets/img/i4ecae433bd73.png)" -eq 1702
+          test "$(md5sum site/assets/img/i4ecae433bd73.png | cut -d' ' -f1)" = "ef167cb0d2913c0ec7e38b023a5e3009"
+          stat -c%s site/assets/img/i4f3713f0f3f2.png
+          md5sum site/assets/img/i4f3713f0f3f2.png
+          test "$(stat -c%s site/assets/img/i4f3713f0f3f2.png)" -eq 5264
+          test "$(md5sum site/assets/img/i4f3713f0f3f2.png | cut -d' ' -f1)" = "9d4f45fff6f71ea7200816bfa4995eed"
+          stat -c%s site/assets/img/i5029e948eaf5.png
+          md5sum site/assets/img/i5029e948eaf5.png
+          test "$(stat -c%s site/assets/img/i5029e948eaf5.png)" -eq 2051
+          test "$(md5sum site/assets/img/i5029e948eaf5.png | cut -d' ' -f1)" = "2c1dccef85137cd2868aa0ea6fc77728"
+          stat -c%s site/assets/img/i50e94b3a2f89.jpg
+          md5sum site/assets/img/i50e94b3a2f89.jpg
+          test "$(stat -c%s site/assets/img/i50e94b3a2f89.jpg)" -eq 15933
+          test "$(md5sum site/assets/img/i50e94b3a2f89.jpg | cut -d' ' -f1)" = "114cf6d38ad61cdd08dedc85b866cc02"
+          stat -c%s site/assets/img/i51dfcd6d7e65.png
+          md5sum site/assets/img/i51dfcd6d7e65.png
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage and verify build
+        run: |
+          mkdir -p site
+          mkdir -p site/assets
+          mkdir -p site/assets/img
+          mkdir -p site/assets/news
+          mkdir -p site/assets/sponsors
+          cp assets/firebase-app-compat.js site/assets/firebase-app-compat.js
+          cp assets/firebase-auth-compat.js site/assets/firebase-auth-compat.js
+          cp assets/firebase-firestore-compat.js site/assets/firebase-firestore-compat.js
+          cp assets/img/i0297f76b89ff.png site/assets/img/i0297f76b89ff.png
+          cp assets/img/i02e33cd71c8f.png site/assets/img/i02e33cd71c8f.png
+          cp assets/img/i030296270920.png site/assets/img/i030296270920.png
+          cp assets/img/i03543733ded9.png site/assets/img/i03543733ded9.png
+          cp assets/img/i055a80d8883f.png site/assets/img/i055a80d8883f.png
+          cp assets/img/i06ab1357a897.webp site/assets/img/i06ab1357a897.webp
+          cp assets/img/i06c1fd1f5738.png site/assets/img/i06c1fd1f5738.png
+          cp assets/img/i08877ef8d9d8.png site/assets/img/i08877ef8d9d8.png
+          cp assets/img/i0a9820f2085e.png site/assets/img/i0a9820f2085e.png
+          cp assets/img/i0b837c7bbeb4.png site/assets/img/i0b837c7bbeb4.png
+          cp assets/img/i0cf1bcda6b1b.png site/assets/img/i0cf1bcda6b1b.png
+          cp assets/img/i0f70bafd6e09.png site/assets/img/i0f70bafd6e09.png
+          cp assets/img/i102adb7a6ec2.png site/assets/img/i102adb7a6ec2.png
+          cp assets/img/i127804fa4357.png site/assets/img/i127804fa4357.png
+          cp assets/img/i14753e13fed6.png site/assets/img/i14753e13fed6.png
+          cp assets/img/i14ac91d20d57.png site/assets/img/i14ac91d20d57.png
+          cp assets/img/i156b63490276.png site/assets/img/i156b63490276.png
+          cp assets/img/i17cb25453e0a.png site/assets/img/i17cb25453e0a.png
+          cp assets/img/i18269d4c2ace.png site/assets/img/i18269d4c2ace.png
+          cp assets/img/i19a3ce8a1b66.png site/assets/img/i19a3ce8a1b66.png
+          cp assets/img/i1be3c77721ef.png site/assets/img/i1be3c77721ef.png
+          cp assets/img/i1ddf0a1286a3.jpg site/assets/img/i1ddf0a1286a3.jpg
+          cp assets/img/i1eab83a69750.png site/assets/img/i1eab83a69750.png
+          cp assets/img/i1ee794ef18ef.png site/assets/img/i1ee794ef18ef.png
+          cp assets/img/i201617093ec5.png site/assets/img/i201617093ec5.png
+          cp assets/img/i214e260b827b.png site/assets/img/i214e260b827b.png
+          cp assets/img/i2301964b63bd.png site/assets/img/i2301964b63bd.png
+          cp assets/img/i23f56b5924f5.webp site/assets/img/i23f56b5924f5.webp
+          cp assets/img/i248ee1c6eb2a.png site/assets/img/i248ee1c6eb2a.png
+          cp assets/img/i26264d1d3463.webp site/assets/img/i26264d1d3463.webp
+          cp assets/img/i28e6eb9ca7ef.png site/assets/img/i28e6eb9ca7ef.png
+          cp assets/img/i2917dbc301db.png site/assets/img/i2917dbc301db.png
+          cp assets/img/i2a25c4e89703.png site/assets/img/i2a25c4e89703.png
+          cp assets/img/i2a5b3a482396.png site/assets/img/i2a5b3a482396.png
+          cp assets/img/i2abe2eb4f3ec.png site/assets/img/i2abe2eb4f3ec.png
+          cp assets/img/i2d3053af49c6.png site/assets/img/i2d3053af49c6.png
+          cp assets/img/i2f06c0c35143.png site/assets/img/i2f06c0c35143.png
+          cp assets/img/i2f30dbec2c92.png site/assets/img/i2f30dbec2c92.png
+          cp assets/img/i378d6af04c1b.png site/assets/img/i378d6af04c1b.png
+          cp assets/img/i39b1f1975370.png site/assets/img/i39b1f1975370.png
+          cp assets/img/i39b4f1f9b600.png site/assets/img/i39b4f1f9b600.png
+          cp assets/img/i3a0f5426ad61.png site/assets/img/i3a0f5426ad61.png
+          cp assets/img/i3b2bc845d181.webp site/assets/img/i3b2bc845d181.webp
+          cp assets/img/i3b4bfac373ac.png site/assets/img/i3b4bfac373ac.png
+          cp assets/img/i3becdc69b8c4.png site/assets/img/i3becdc69b8c4.png
+          cp assets/img/i3c55c702a88f.png site/assets/img/i3c55c702a88f.png
+          cp assets/img/i3d8b469af04c.png site/assets/img/i3d8b469af04c.png
+          cp assets/img/i3f423f93cf98.png site/assets/img/i3f423f93cf98.png
+          cp assets/img/i3fdb87bb8a5d.png site/assets/img/i3fdb87bb8a5d.png
+          cp assets/img/i4174919a190a.png site/assets/img/i4174919a190a.png
+          cp assets/img/i42891b7a16ee.png site/assets/img/i42891b7a16ee.png
+          cp assets/img/i42a860e596f4.png site/assets/img/i42a860e596f4.png
+          cp assets/img/i44a3f4a0d5db.png site/assets/img/i44a3f4a0d5db.png
+          cp assets/img/i46f43e16b280.png site/assets/img/i46f43e16b280.png
+          cp assets/img/i49a432f4ff7b.png site/assets/img/i49a432f4ff7b.png
+          cp assets/img/i4b822ee9d47e.png site/assets/img/i4b822ee9d47e.png
+          cp assets/img/i4ecae433bd73.png site/assets/img/i4ecae433bd73.png
+          cp assets/img/i4f3713f0f3f2.png site/assets/img/i4f3713f0f3f2.png
+          cp assets/img/i5029e948eaf5.png site/assets/img/i5029e948eaf5.png
+          cp assets/img/i50e94b3a2f89.jpg site/assets/img/i50e94b3a2f89.jpg
+          cp assets/img/i51dfcd6d7e65.png site/assets/img/i51dfcd6d7e65.png
+          cp assets/img/i561c4222cee4.png site/assets/img/i561c4222cee4.png
+          cp assets/img/i56e4fa2fcbdb.png site/assets/img/i56e4fa2fcbdb.png
+          cp assets/img/i5a3aab10a974.png site/assets/img/i5a3aab10a974.png
+          cp assets/img/i5a3ae5a89bd9.png site/assets/img/i5a3ae5a89bd9.png
+          cp assets/img/i5dc088c0c0da.png site/assets/img/i5dc088c0c0da.png
+          cp assets/img/i5ff0ed4d9cc5.png site/assets/img/i5ff0ed4d9cc5.png
+          cp assets/img/i6600ddba1716.png site/assets/img/i6600ddba1716.png
+          cp assets/img/i664c3ec02c50.png site/assets/img/i664c3ec02c50.png
+          cp assets/img/i667d4e21e088.png site/assets/img/i667d4e21e088.png
+          cp assets/img/i6886170cc591.png site/assets/img/i6886170cc591.png
+          cp assets/img/i6984fe5a21d4.png site/assets/img/i6984fe5a21d4.png
+          cp assets/img/i6bacd1edc861.png site/assets/img/i6bacd1edc861.png
+          cp assets/img/i6c07dfd269a9.png site/assets/img/i6c07dfd269a9.png
+          cp assets/img/i6c55905e4e95.png site/assets/img/i6c55905e4e95.png
+          cp assets/img/i7050ce30eb35.png site/assets/img/i7050ce30eb35.png
+          cp assets/img/i70ae756111c0.png site/assets/img/i70ae756111c0.png
+          cp assets/img/i71c8a8a920fa.png site/assets/img/i71c8a8a920fa.png
+          cp assets/img/i74e8e19ab36d.png site/assets/img/i74e8e19ab36d.png
+          cp assets/img/i759fb44f899c.png site/assets/img/i759fb44f899c.png
+          cp assets/img/i76f30bdf0582.png site/assets/img/i76f30bdf0582.png
+          cp assets/img/i77119e2e5edf.png site/assets/img/i77119e2e5edf.png
+          cp assets/img/i7d2f3da40637.png site/assets/img/i7d2f3da40637.png
+          cp assets/img/i7dd9b509bf89.png site/assets/img/i7dd9b509bf89.png
+          cp assets/img/i81c4f6310e7f.png site/assets/img/i81c4f6310e7f.png
+          cp assets/img/i81ea62d86cba.jpg site/assets/img/i81ea62d86cba.jpg
+          cp assets/img/i82e3ef6730cc.png site/assets/img/i82e3ef6730cc.png
+          cp assets/img/i83c5e4afac8d.png site/assets/img/i83c5e4afac8d.png
+          cp assets/img/i85f4b1447537.webp site/assets/img/i85f4b1447537.webp
+          cp assets/img/i8704c7413f60.webp site/assets/img/i8704c7413f60.webp
+          cp assets/img/i887277c5de38.png site/assets/img/i887277c5de38.png
+          cp assets/img/i8a64f9b0fc40.png site/assets/img/i8a64f9b0fc40.png
+          cp assets/img/i8b045223b37e.png site/assets/img/i8b045223b37e.png
+          cp assets/img/i8b8cbe3ff9ef.png site/assets/img/i8b8cbe3ff9ef.png
+          cp assets/img/i8cb358cf67a9.png site/assets/img/i8cb358cf67a9.png
+          cp assets/img/i8f7dd587d5a3.png site/assets/img/i8f7dd587d5a3.png
+          cp assets/img/i9076e094e73c.png site/assets/img/i9076e094e73c.png
+          cp assets/img/i912deb3ab81a.png site/assets/img/i912deb3ab81a.png
+          cp assets/img/i915232eb0155.png site/assets/img/i915232eb0155.png
+          cp assets/img/i951a9ece7c5e.png site/assets/img/i951a9ece7c5e.png
+          cp assets/img/i958651c97aac.png site/assets/img/i958651c97aac.png
+          cp assets/img/i9af3b2633057.png site/assets/img/i9af3b2633057.png
+          cp assets/img/i9c50de4e5454.png site/assets/img/i9c50de4e5454.png
+          cp assets/img/i9d594f3de306.png site/assets/img/i9d594f3de306.png
+          cp assets/img/i9f8ddabf1454.png site/assets/img/i9f8ddabf1454.png
+          cp assets/img/ia1b2bd118506.png site/assets/img/ia1b2bd118506.png
+          cp assets/img/ia3077273b9bd.png site/assets/img/ia3077273b9bd.png
+          cp assets/img/ia314bd0efd7c.png site/assets/img/ia314bd0efd7c.png
+          cp assets/img/ia32faba2845d.png site/assets/img/ia32faba2845d.png
+          cp assets/img/ia42b07a2e471.png site/assets/img/ia42b07a2e471.png
+          cp assets/img/ia5727b70b948.png site/assets/img/ia5727b70b948.png
+          cp assets/img/ia874bf3d822e.webp site/assets/img/ia874bf3d822e.webp
+          cp assets/img/ia968367f5ced.png site/assets/img/ia968367f5ced.png
+          cp assets/img/iacaa1d6a55e8.png site/assets/img/iacaa1d6a55e8.png
+          cp assets/img/iacde1891b5cd.png site/assets/img/iacde1891b5cd.png
+          cp assets/img/iad33c9079ef9.png site/assets/img/iad33c9079ef9.png
+          cp assets/img/iaf329791c41c.png site/assets/img/iaf329791c41c.png
+          cp assets/img/ib18d5873627f.png site/assets/img/ib18d5873627f.png
+          cp assets/img/ib33432e645c6.png site/assets/img/ib33432e645c6.png
+          cp assets/img/ib3c47e1a0a5c.png site/assets/img/ib3c47e1a0a5c.png
+          cp assets/img/ib553d9fe59c0.png site/assets/img/ib553d9fe59c0.png
+          cp assets/img/ib8252117de36.png site/assets/img/ib8252117de36.png
+          cp assets/img/ib8bfb1addca9.png site/assets/img/ib8bfb1addca9.png
+          cp assets/img/ibaac2c14ca4c.png site/assets/img/ibaac2c14ca4c.png
+          cp assets/img/ibb9b70a9152d.png site/assets/img/ibb9b70a9152d.png
+          cp assets/img/ibba321222696.png site/assets/img/ibba321222696.png
+          cp assets/img/ibe70a77a7cde.png site/assets/img/ibe70a77a7cde.png
+          cp assets/img/ibeaa59ae3cca.jpg site/assets/img/ibeaa59ae3cca.jpg
+          cp assets/img/ibecdce9db9d8.png site/assets/img/ibecdce9db9d8.png
+          cp assets/img/ibf6d73d50904.png site/assets/img/ibf6d73d50904.png
+          cp assets/img/ic532bd37ce2c.png site/assets/img/ic532bd37ce2c.png
+          cp assets/img/ic970434c2062.png site/assets/img/ic970434c2062.png
+          cp assets/img/ic9a0a9002dc8.png site/assets/img/ic9a0a9002dc8.png
+          cp assets/img/ica129b9cde08.png site/assets/img/ica129b9cde08.png
+          cp assets/img/ica30a82499c6.png site/assets/img/ica30a82499c6.png
+          cp assets/img/icdc474e6ff5a.png site/assets/img/icdc474e6ff5a.png
+          cp assets/img/iced9b6011a28.png site/assets/img/iced9b6011a28.png
+          cp assets/img/id11852a81af3.png site/assets/img/id11852a81af3.png
+          cp assets/img/id18cce748a17.png site/assets/img/id18cce748a17.png
+          cp assets/img/id2a3ba9bb328.webp site/assets/img/id2a3ba9bb328.webp
+          cp assets/img/id737902620e8.webp site/assets/img/id737902620e8.webp
+          cp assets/img/id98e83415376.png site/assets/img/id98e83415376.png
+          cp assets/img/id9d868855ac2.png site/assets/img/id9d868855ac2.png
+          cp assets/img/idab4b74f28ef.png site/assets/img/idab4b74f28ef.png
+          cp assets/img/idcde22f378b7.png site/assets/img/idcde22f378b7.png
+          cp assets/img/ie064b77d0797.png site/assets/img/ie064b77d0797.png
+          cp assets/img/ie351f5e96a51.png site/assets/img/ie351f5e96a51.png
+          cp assets/img/ie460b7600632.png site/assets/img/ie460b7600632.png
+          cp assets/img/ie738219af263.png site/assets/img/ie738219af263.png
+          cp assets/img/ie77590e3a9a2.png site/assets/img/ie77590e3a9a2.png
+          cp assets/img/ieb94d03d7cb9.png site/assets/img/ieb94d03d7cb9.png
+          cp assets/img/ieb9ef66553ff.png site/assets/img/ieb9ef66553ff.png
+          cp assets/img/iee6ffed50a81.png site/assets/img/iee6ffed50a81.png
+          cp assets/img/if0c3051156be.png site/assets/img/if0c3051156be.png
+          cp assets/img/if0f51915076e.png site/assets/img/if0f51915076e.png
+          cp assets/img/if5dab6ec6402.png site/assets/img/if5dab6ec6402.png
+          cp assets/img/if607a8d75132.webp site/assets/img/if607a8d75132.webp
+          cp assets/img/if62f463c3671.png site/assets/img/if62f463c3671.png
+          cp assets/img/if73b8ca2365b.png site/assets/img/if73b8ca2365b.png
+          cp assets/img/if885838515a8.png site/assets/img/if885838515a8.png
+          cp assets/img/if9314e7bbdcf.png site/assets/img/if9314e7bbdcf.png
+          cp assets/img/ifa93356cf1c2.jpg site/assets/img/ifa93356cf1c2.jpg
+          cp assets/img/ifb2748a7d983.png site/assets/img/ifb2748a7d983.png
+          cp assets/img/ifc76e7573bd7.png site/assets/img/ifc76e7573bd7.png
+          cp assets/img/ifc949d231554.png site/assets/img/ifc949d231554.png
+          cp assets/img/ifd5693fa7eac.png site/assets/img/ifd5693fa7eac.png
+          cp assets/img/iff718df8ee22.png site/assets/img/iff718df8ee22.png
+          cp assets/news/coach.webp site/assets/news/coach.webp
+          cp assets/news/injury.webp site/assets/news/injury.webp
+          cp assets/news/result.webp site/assets/news/result.webp
+          cp assets/news/transfer.webp site/assets/news/transfer.webp
+          cp assets/sponsors/* site/assets/sponsors/
+          cp assets/react-dom.production.min.js site/assets/react-dom.production.min.js
+          cp assets/react.production.min.js site/assets/react.production.min.js
+          cp assets/tailwind.js site/assets/tailwind.js
+          cp assets/three.min.js site/assets/three.min.js
+          cp 1-hotfix616AD-19d7a2fa.html site/index.html
           cp state.html site/state.html
           [ -f diag.html ] && cp diag.html site/diag.html || true
           [ -f qa128/index.html ] && mkdir -p site/qa128 && cp qa128/index.html site/qa128/index.html || true
@@ -978,8 +1471,8 @@ jobs:
           grep -o 'window.__saidiVersionFile=' site/version.js || true
           stat -c%s site/index.html
           md5sum site/index.html
-          test "$(stat -c%s site/index.html)" -eq 3890171
-          test "$(md5sum site/index.html | cut -d' ' -f1)" = "e104c95152e4ba1ccab6a5bf4bf13646"
+          test "$(stat -c%s site/index.html)" -eq 3890398
+          test "$(md5sum site/index.html | cut -d' ' -f1)" = "4fcc96bee813c7bade3933b6927630fb"
           stat -c%s site/manifest.json
           md5sum site/manifest.json
           test "$(stat -c%s site/manifest.json)" -eq 897
@@ -1061,4 +1554,3 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
-
