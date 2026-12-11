@@ -204,6 +204,8 @@ jobs:
           cp assets/three.min.js site/assets/three.min.js
           cp index.html site/index.html
           cp state.html site/state.html
+          [ -f diag.html ] && cp diag.html site/diag.html || true
+          [ -f qa128/index.html ] && mkdir -p site/qa128 && cp qa128/index.html site/qa128/index.html || true
           cp manifest.json site/manifest.json
           cp saidi-audio-comm.js site/saidi-audio-comm.js
           cp saidi-name-tts.js site/saidi-name-tts.js
