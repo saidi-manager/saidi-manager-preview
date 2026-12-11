@@ -7921,28 +7921,7 @@ window.__SAIDI_FAILREAD_595=/[?&]failread=1/.test(String((window.location&&windo
     } catch (e) { return null; }
   };
 
-  function updateBar596() {
-    try {
-      var b = document.getElementById('saidi-ro594');
-      if (!b) return;
-      b.textContent = '🔒 مقفول: ' + String(G.locked || 0) + ' دالة · منع كتابة: ' + String(G.blockedWrites || 0) + ' · وضع تشخيص: قراءة فقط';
-    } catch (e) { log596('bar', e); }
-  }
-  function renderBadge() {
-    try {
-      if (!document || !document.body) return;
-      if (document.getElementById && document.getElementById('saidi-ro594')) return;
-      var b = el('div',
-        'position:fixed;top:0;left:0;right:0;z-index:2147483646;background:#0f172a;color:#fbbf24;' +
-        'font-family:system-ui,Tahoma,sans-serif;font-size:11.5px;font-weight:800;text-align:center;' +
-        'padding:5px 8px;direction:rtl;border-bottom:1px solid #78350f;',
-        '🔒 مقفول: ' + String(G.locked||0) + ' دالة · منع كتابة: ' + String(G.blockedWrites||0) + ' · فشل تعيين: ' + String(G.lockFailedCount||0) + ' · وضع تشخيص: قراءة فقط');
-      b.id = 'saidi-ro594';
-      document.body.appendChild(b);
-      try { setInterval(updateBar596, 1000); } catch (_ub) {}
-    } catch (e) {}
-  }
-  try { if (document && document.body) renderBadge(); else setTimeout(renderBadge, 1500); } catch (e) {}
+  /* SAIDI-NOBADGE613: شريط التشخيص بتاع 594 اتشال بالكامل — مفيش أي رسم على الشاشة. التشخيص من window.__SAIDI_WRITE_GUARD_594_STAT() بس. */
 
   window.__SAIDI_WRITE_GUARD_594_STAT = function () {
     return { mode: G.mode, blockedWrites: G.blockedWrites, byCollection: G.blockedBy, lockedProtos: G.locked || 0 };
@@ -9254,9 +9233,17 @@ try{(function(){
       return a.length >= 3;
     } catch (e) { return false; }
   }
+  function cloudBad590() {
+    /* SAIDI-NOTICEGATE-613: الإنذار يظهر بس لما الحفظ فعلاً مش ok — error/stale/paused. أي حالة تانية (ok/pending/فاضية) = مفيش إنذار. */
+    try {
+      var cs = String((window.__saveStat || {}).cloudState || '');
+      return cs === 'error' || cs === 'stale' || cs === 'paused';
+    } catch (e) { return false; }
+  }
   function showNotice() {
     try {
       if (F().saveNotice === 0) return;
+      if (!cloudBad590()) return; /* SAIDI-NOTICEGATE-613 */
       if (Date.now() - shownAt < 300000) return;
       if (document.getElementById(NOTICE_ID)) return;
       var d = document.createElement('div');
@@ -10403,7 +10390,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=612,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=613,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
