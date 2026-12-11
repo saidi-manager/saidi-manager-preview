@@ -28760,8 +28760,14 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
     }catch(e){}
   }
 
+  function noSession(){
+    try { return !(window.fbAuth && window.fbAuth.currentUser); } catch(e) { return true; }
+  }
   window.__saidiSoftReadFail615 = function(code){
     F.failed = true; F.code = String(code || ''); F.at = Date.now();
+    /* SAIDI-B615F: لاعب محلي من غير جلسة سحابية — مفيش بانر ومفيش حجب */
+    if (noSession()) { F.silent = true; hide(); return; }
+    F.silent = false;
     show(F.code); schedule();
   };
 
