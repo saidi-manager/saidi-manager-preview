@@ -30136,6 +30136,9 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
   function strip(payload) {
     try {
       if (!payload || typeof payload !== 'object') return payload;
+      /* مفيش رصيد مؤكد معروف؟ مانشيلش الفلوس من الحمولة — نسيبها زي ما هي
+         أحسن من كتابة من غير فلوس. الشرط ده يمنع أي كتابة تفقد الخزنة. */
+      if (!LAST.ready) { LOG.notReady = (LOG.notReady || 0) + 1; return payload; }
       if (payload.budget !== undefined) { delete payload.budget; LOG.stripped++; }
       if (payload.ledger !== undefined) delete payload.ledger;
       if (payload.career && typeof payload.career === 'object' && payload.career.savings !== undefined) delete payload.career.savings;
@@ -30143,47 +30146,81 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
     return payload;
   }
 
-  /* تطبيق الفلوس في transaction واحدة. بيرجّع Promise<bool> */
+  /* تطبيق الفلوس في transaction واحدة. بيرجّع Promise<bool>
+     العلامة الدائمة: appliedLedgerIds على الدوك نفسه — أي صف فيها اتحسب خلاص ومش بيتحسب تاني
+     حتى بعد إعادة تحميل أو من جلسة تانية. والعلامة بتتكتب في نفس الـtransaction. */
   function applyMoney(m) {
     var db = fs(), em = email();
     if (!db || !em || !LAST.ready) { LOG.moneySkipped++; LOG.last = { at: Date.now(), why: 'not-ready' }; return Promise.resolve(true); }
-    var newRows = [];
-    if (m.ledger) for (var i = 0; i < m.ledger.length; i++) { var r = m.ledger[i]; if (r && r.id && !LAST.ids[String(r.id)]) newRows.push(r); }
-    var delta = (m.budget === undefined || LAST.budget === null) ? 0 : (m.budget - LAST.budget);
-    if (m.savings !== undefined && window.__SAIDI_LAST_SAVINGS615 !== undefined) {
-      delta += (m.savings - (Number(window.__SAIDI_LAST_SAVINGS615) || 0));
-    }
-    if (!delta && !newRows.length) { LOG.moneySkipped++; return Promise.resolve(true); }
     var ref = db.collection('career_saves').doc(keyOf(em));
+    var rows = Array.isArray(m.ledger) ? m.ledger : [];
     return db.runTransaction(function (tx) {
       return tx.get(ref).then(function (snap) {
-        if (!snap.exists) return false;
+        if (!snap.exists) return null;
         var cur = snap.data() || {};
+        var applied = Array.isArray(cur.appliedLedgerIds) ? cur.appliedLedgerIds : [];
+        /* أول مرة على مستند قديم: العلامة بتتزرع من السجل الحالي من غير أي حساب،
+           عشان الصفوف القديمة ما تتضاعفش على الرصيد. الحساب يبدأ من الصفوف الجديدة بس. */
+        if (!applied.length && Array.isArray(cur.ledger) && cur.ledger.length) {
+          var seed = [];
+          for (var s1 = 0; s1 < cur.ledger.length; s1++) { var r1 = cur.ledger[s1]; if (r1 && r1.id) seed.push(String(r1.id)); }
+          tx.update(ref, { appliedLedgerIds: seed.slice(0, 300) });
+          LOG.seeded = (LOG.seeded || 0) + 1;
+          return 'seeded';
+        }
+        var seen = {};
+        for (var i = 0; i < applied.length; i++) seen[String(applied[i])] = 1;
+        var add = [];
+        for (var j = 0; j < rows.length; j++) {
+          var r = rows[j];
+          if (!r || !r.id) continue;
+          var id = String(r.id);
+          if (seen[id]) continue;
+          seen[id] = 1;
+          add.push(r);
+        }
+        var delta = 0;
+        for (var k = 0; k < add.length; k++) {
+          var amt = Math.abs(Number(add[k].amount) || 0);
+          delta += (String(add[k].type || '') === 'expense') ? -amt : amt;
+        }
+        if (m.savings !== undefined && window.__SAIDI_LAST_SAVINGS615 !== undefined) {
+          delta += (m.savings - (Number(window.__SAIDI_LAST_SAVINGS615) || 0));
+        }
+        if (!add.length && !delta) { LOG.moneySkipped++; return 'noop'; }
         var budget = Number(cur.budget || 0) + delta;
         var led = Array.isArray(cur.ledger) ? cur.ledger.slice() : [];
-        var seen = {};
-        for (var j = 0; j < led.length; j++) if (led[j] && led[j].id) seen[String(led[j].id)] = 1;
-        var add = [];
-        for (var k = 0; k < newRows.length; k++) { var id = String(newRows[k].id); if (!seen[id]) { seen[id] = 1; add.push(newRows[k]); } }
-        var upd = { budget: budget, ledger: add.concat(led) };
+        var upd = {
+          budget: budget,
+          ledger: add.concat(led),
+          appliedLedgerIds: add.map(function (x) { return String(x.id); }).concat(applied).slice(0, 300)
+        };
         if (m.savings !== undefined) upd['career.savings'] = m.savings;
         tx.update(ref, upd);
         LOG.last = { at: Date.now(), delta: delta, rows: add.length, from: Number(cur.budget || 0), to: budget };
-        return true;
+        return 'applied';
       });
-    }).then(function (ok) {
-      if (!ok) { LOG.moneySkipped++; return true; }
+    }).then(function (res) {
+      if (res === null) { LOG.moneySkipped++; return true; }
+      if (res === 'noop') return true;
+      if (res === 'seeded') return true;
       if (m.budget !== undefined) LAST.budget = m.budget;
-      for (var i2 = 0; i2 < newRows.length; i2++) LAST.ids[String(newRows[i2].id)] = 1;
+      for (var i2 = 0; i2 < rows.length; i2++) { if (rows[i2] && rows[i2].id) LAST.ids[String(rows[i2].id)] = 1; }
       if (m.savings !== undefined) window.__SAIDI_LAST_SAVINGS615 = m.savings;
       LOG.moneyApplied++;
-      if (LOG.events.length < 40) LOG.events.push({ at: Date.now(), delta: delta, rows: newRows.length });
+      if (LOG.events.length < 40) LOG.events.push({ at: Date.now(), rows: rows.length, last: LOG.last });
+      try {
+        if (typeof window.__saidiSetClub === 'function' && LOG.last && LOG.last.to !== undefined) {
+          var nb = LOG.last.to;
+          window.__saidiSetClub(function (c) { return Object.assign({}, c, { budget: nb }); });
+        }
+      } catch (eS) {}
       return true;
     }, function (err) {
       LOG.moneyFailed++;
       LOG.last = { at: Date.now(), err: String((err && (err.code || err.message)) || err).slice(0, 120) };
       try { if (typeof window.__saidiSay === 'function') window.__saidiSay('الحفظ مش متزامن، جرّب تاني'); } catch (e) {}
-      return false;   /* فشل → الكتابة كلها تترفض */
+      return false;
     });
   }
 
