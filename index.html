@@ -16325,6 +16325,32 @@ body.lk-bonus-on main.sm-main{padding-bottom:150px}
       j.style.display = 'none'; j.setAttribute('data-lk-hidden', '1');
     }
   }
+  /* SAIDI-NOREMOVE-614: حارس رجوع — لو أوضة اللبس متخفية والشاشة موجودة، نرجّعها */
+  (function () {
+    function guard() {
+      try {
+        /* SAIDI-LOCKERGUARD-614: لو React عمل re-render ومسح القسم من main، نرجّعه فورًا */
+        var s0 = squadScreen();
+        var h0 = document.getElementById('saidi-locker');
+        if (s0 && !h0) {
+          try { ensureSection(s0); } catch (e) {}
+          try { window.__saidiLockerRemounts = (window.__saidiLockerRemounts || 0) + 1; } catch (e) {}
+          return;
+        }
+        var host = h0;
+        if (!host || host.getAttribute('data-lk-hidden') !== '1') return;
+        var s = s0;
+        if (!s) return;
+        if (!window.__saidiLockerHiddenSince) { window.__saidiLockerHiddenSince = Date.now(); return; }
+        if (Date.now() - window.__saidiLockerHiddenSince < 6000) return;
+        showLocker();
+        window.__saidiLockerHiddenSince = 0;
+        try { window.__saidiLockerRestores = (window.__saidiLockerRestores || 0) + 1; } catch (e) {}
+      } catch (e) {}
+    }
+    setInterval(guard, 1500);
+  })();
+
   window.__saidiLockerDiag = function () {
     try {
       var main = document.querySelector('main.sm-main');
@@ -16429,10 +16455,12 @@ body.lk-bonus-on main.sm-main{padding-bottom:150px}
     var on = matchScreen();
     var el = document.getElementById('saidi-locker-bonus');
     if (!on) {
-      if (el) el.remove();
+      /* SAIDI-NOREMOVE-614: إخفاء مش حذف — يرجع أول ما شاشة الماتش تظهر */
+      if (el) { el.style.display = 'none'; el.setAttribute('data-lk-bonus-hidden', '1'); }
       document.body.classList.remove('lk-bonus-on');
       return;
     }
+    try { if (el && el.getAttribute('data-lk-bonus-hidden') === '1') { el.style.display = ''; el.removeAttribute('data-lk-bonus-hidden'); } } catch (e) {}
     if (!el) {
       el = document.createElement('div');
       el.id = 'saidi-locker-bonus';
@@ -18824,8 +18852,8 @@ function injectCard(){
  var hostEl=document.getElementById("sw-card-inject");
  var more=false;var h=document.querySelectorAll("h1,h2,h3,div");
  for(var i=0;i<h.length;i++){var tx=(h[i].innerText||"").trim();if(tx==="باقي الأقسام"||tx==="المزيد من الأقسام"){more=h[i];break}}
- if(!more){if(hostEl)hostEl.remove();return}
- if(hostEl)return;
+ if(!more){/* SAIDI-NOREMOVE-614 */if(hostEl)hostEl.style.display="none";return}
+ if(hostEl){hostEl.style.display="";return}
  var card=el("div");card.id="sw-card-inject";
  card.appendChild(el("div","ic","🎡"));
  var tx=el("div","tx");tx.appendChild(el("div","n","عجلة الحظ"));tx.appendChild(el("div","s","لفّ واكسب عملات وجوايز من غير ما تدفع فلوس حقيقية"));
@@ -18837,8 +18865,8 @@ function injectDaily(){
  var nodes=document.querySelectorAll("div,h2,h3,span");
  var target=null;
  for(var i=0;i<nodes.length;i++){var tx=(nodes[i].innerText||"").trim();if(tx.indexOf("مكافأة الدخول اليومي")>-1&&tx.length<200){target=nodes[i];break}}
- if(!target){if(btn)btn.remove();return}
- if(btn)return;
+ if(!target){/* SAIDI-NOREMOVE-614 */if(btn)btn.style.display="none";return}
+ if(btn){btn.style.display="";return}
  var b=el("button",null,"🎡 عجلة الحظ");b.id="sw-daily-btn";b.type="button";
  b.onclick=function(ev){ev.preventDefault();ev.stopPropagation();open()};
  var box=target.closest("div")||target;box.appendChild(b)}
@@ -24128,7 +24156,8 @@ body:not(.sm-nav-open) .sm-nav-btn > .sa-chev{display:none!important}
     var host = document.getElementById('saidi-cousins-inject');
     var more = null, h = document.querySelectorAll('h1,h2,h3,div');
     for (var i = 0; i < h.length; i++) { var tx = (h[i].innerText || '').trim(); if (tx === 'باقي الأقسام' || tx === 'المزيد من الأقسام') { more = h[i]; break; } }
-    if (!more) { if (host) host.remove(); return; }
+    if (!more) { /* SAIDI-NOREMOVE-614 */ if (host) host.style.display = 'none'; return; }
+    if (host) { host.style.display = ''; }
     if (!host) {
       host = mkEl('div'); host.id = 'saidi-cousins-inject';
       var ic = mkEl('div', 'ic'); ic.innerHTML = ICON; host.appendChild(ic);
@@ -25101,7 +25130,7 @@ body.sa-broadcast[data-sa-weather="rain"] canvas{filter:brightness(.9) saturate(
     var b = el('saidi-f3-play');
     var onDash = /ميزانية النادي/.test(document.body.innerText || '');
     var blocking = !!document.querySelector('#saidi-f3-pick') || /تخطي\s*\n\s*إنت المدرب/.test(document.body.innerText || '');
-    if (played() || !onDash || blocking) { if (b) b.remove(); return; }
+    if (played() || !onDash || blocking) { /* SAIDI-NOREMOVE2-614 */ if (b) b.style.display = 'none'; return; }
     if (b) return;
     var btn = document.createElement('button');
     btn.id = 'saidi-f3-play';
@@ -25139,7 +25168,7 @@ body.sa-broadcast[data-sa-weather="rain"] canvas{filter:brightness(.9) saturate(
   function tickPick() {
     var b = el('saidi-f3-pick');
     var onPicker = /اختار ناديك|بادي في\s*\d|خزنة النادي/.test(document.body.innerText || '');
-    if (!onPicker) { if (b) b.remove(); return; }
+    if (!onPicker) { /* SAIDI-NOREMOVE2-614 */ if (b) b.style.display = 'none'; return; }
     if (b) return;
     var cards = pickerCards();
     if (cards.length < 3) return;
@@ -26878,8 +26907,8 @@ body.sa-broadcast[data-sa-weather="rain"] canvas{filter:brightness(.9) saturate(
     try {
       var box = document.getElementById('q4-cards');
       var more = morePanel();
-      if (!more) { if (box) box.remove(); return; }
-      if (box && box.__q4 === more && box.parentNode) return;
+      if (!more) { /* SAIDI-NOREMOVE2-614 */ if (box) box.style.display = 'none'; return; }
+      if (box && box.__q4 === more && box.parentNode) { box.style.display = ''; return; }
       if (box) box.remove();
       box = h('div'); box.id = 'q4-cards'; box.__q4 = more;
       box.appendChild(h('div', 'hd', 'أقسام تانية'));
