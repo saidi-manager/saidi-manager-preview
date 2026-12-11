@@ -26332,11 +26332,117 @@ body.sa-broadcast[data-sa-weather="rain"] canvas{filter:brightness(.9) saturate(
   }
 
   /* ---------- شاشة لوحة الشرف ---------- */
+  /* SAIDI-HALL615: بيانات لوحة الشرف من السحابة */
+  function hallCloudKey() {
+    var k = '';
+    try { if (window.__saidiMyDocId) k = String(window.__saidiMyDocId() || ''); } catch (e) {}
+    if (!k) { try { var cu = JSON.parse(localStorage.getItem('saidi_curr_user_v13') || 'null'); var em = cu && (cu.email || cu.id); if (em) k = String(em).toLowerCase().replace(/[^a-z0-9]/g, '_'); } catch (e) {} }
+    return k;
+  }
+  function hallCloudLoad(tab, done) {
+    if (window.__SAIDI_HALL_BUSY) return;
+    var db = null;
+    try { db = window.db || (window.firebase && firebase.firestore()); } catch (e) { db = null; }
+    var key = hallCloudKey();
+    if (!db || !key) return;
+    window.__SAIDI_HALL_BUSY = true;
+    var out = { tab: tab, key: key, me: null, coaches: [], at: Date.now() };
+    var jobs = [];
+    jobs.push(db.collection('career_saves').doc(key).get().then(function (sn) {
+      if (!sn || !sn.exists) return;
+      var d = sn.data() || {};
+      var clubName = String((d.club && d.club.name) || d.clubName || '');
+      var ck = normClub(clubName);
+      var st = Array.isArray(d.standings) ? d.standings : [];
+      var row = st.filter(function (x) { return x && normClub(x.name) === ck; })[0] || null;
+      out.me = out.me || {};
+      out.me.club = out.me.club || clubName;
+      if (row) {
+        out.me.won = Number(row.won) || 0;
+        out.me.draw = Number(row.draw) || 0;
+        out.me.lost = Number(row.lost) || 0;
+        out.me.pts = Number(row.pts) || 0;
+        out.me.played = Number(row.played) || 0;
+      }
+    }).catch(function () {}));
+    jobs.push(db.collection('coaches').doc(key).get().then(function (sn) {
+      if (!sn || !sn.exists) return;
+      var c = sn.data() || {};
+      out.me = out.me || {};
+      out.me.name = out.me.name || String(c.name || c.inviteName || '');
+      out.me.club = out.me.club || String(c.weekClub || c.monthClub || c.youthCenter || '');
+      out.me.gov = String(c.weekGov || c.governorate || '');
+      out.me.weekPts = Number(c.weekPts) || 0;
+      out.me.monthPts = Number(c.monthPts) || 0;
+      out.me.weekMatches = Number(c.weekMatches) || 0;
+      out.me.monthMatches = Number(c.monthMatches) || 0;
+      out.me.xp = Number(c.xp) || 0;
+    }).catch(function () {}));
+    jobs.push(db.collection('public_profiles').limit(40).get().then(function (q) {
+      q.forEach(function (d) {
+        if (d.id === key) return;
+        var p = d.data() || {};
+        var nm = String(p.name || '').trim();
+        var cl = String(p.club || '').trim();
+        if (!nm && !cl) return;
+        out.coaches.push({ id: d.id, name: nm || 'كوتش', club: cl, gov: String(p.governorate || ''), mp: Number(p.matchesPlayed) || 0, xp: Number(p.xp) || 0 });
+      });
+    }).catch(function () {}));
+    Promise.all(jobs).then(function () {
+      window.__SAIDI_HALL_BUSY = false;
+      out.ok = !!(out.me || out.coaches.length);
+      window.__SAIDI_HALL_CLOUD = out;
+      try { if (done) done(); } catch (e) {}
+    });
+  }
+  function hallCloudMerge(data, cloud, tab) {
+    var rows = (data.rows || []).slice();
+    var byKey = {}, byClub = {};
+    rows.forEach(function (r) { if (r && r.k) byKey[r.k] = r; var c = normClub(r && r.club); if (c) byClub[c] = r; });
+    var mine = data.mine || null;
+    if (cloud && cloud.me) {
+      if (!mine) { mine = { k: cloud.key, nm: 'الكوتش', club: '', gov: '', w: 0, d: 0, l: 0, tr: 0, me: true, win: null, total: 0 }; rows.push(mine); }
+      if (cloud.me.name) mine.nm = cloud.me.name;
+      if (cloud.me.club) mine.club = cloud.me.club;
+      if (cloud.me.gov) mine.gov = cloud.me.gov;
+      if (cloud.me.won != null) { mine.w = cloud.me.won; mine.d = cloud.me.draw; mine.l = cloud.me.lost; }
+      var cp = (tab === 'month') ? cloud.me.monthPts : cloud.me.weekPts;
+      var cm = (tab === 'month') ? cloud.me.monthMatches : cloud.me.weekMatches;
+      if (cp != null && (Number(cp) > 0 || Number(cm) > 0)) mine.win = Number(cp);
+      mine.total = (Number(mine.w) || 0) * 3 + (Number(mine.d) || 0);
+      if (cloud.me.xp) mine.xp = cloud.me.xp;
+      mine.cloud = true;
+    }
+    ((cloud && cloud.coaches) || []).forEach(function (c) {
+      var ck = normClub(c.club);
+      var ex = byKey[c.id] || (ck ? byClub[ck] : null);
+      if (ex) { if (c.xp) ex.xp = c.xp; if (c.mp) ex.mp = c.mp; ex.cloud = true; return; }
+      rows.push({ k: c.id, nm: c.name || 'كوتش', club: c.club || '', gov: c.gov || '', w: 0, d: 0, l: 0, tr: 0, me: false, win: null, xp: Number(c.xp) || 0, mp: Number(c.mp) || 0, total: 0, cloud: true });
+    });
+    rows.sort(function (a, b) {
+      var aw = (a.win == null ? -1 : a.win), bw = (b.win == null ? -1 : b.win);
+      if (bw !== aw) return bw - aw;
+      var at = (Number(a.total) || 0) + (Number(a.xp) || 0), bt = (Number(b.total) || 0) + (Number(b.xp) || 0);
+      if (bt !== at) return bt - at;
+      return (Number(b.mp) || 0) - (Number(a.mp) || 0);
+    });
+    rows.forEach(function (r, i) { r.rank = i + 1; });
+    var myRow = rows.filter(function (r) { return r.me; })[0] || mine;
+    return { rows: rows, mine: myRow, dated: data.dated, days: data.days, cloud: true };
+  }
+
   function renderHall() {
     setHead('لوحة الشرف', 'ترتيب المدربين بالنقاط والبطولات');
     var tab = tabs.hall || 'week';
     var days = tab === 'month' ? 30 : 7;
     var data = hallData(days);
+    /* SAIDI-HALL615: لو في بيانات سحابة محفوظة للتاب ده ندمجها، وإلا نجيبها ونعيد الرسم */
+    var __hc = (window.__SAIDI_HALL_CLOUD && window.__SAIDI_HALL_CLOUD.tab === tab) ? window.__SAIDI_HALL_CLOUD : null;
+    if (__hc && __hc.ok && (Date.now() - (__hc.at || 0)) < 300000) {
+      data = hallCloudMerge(data, __hc, tab);
+    } else {
+      hallCloudLoad(tab, function () { try { if (cur === 'hall' && (tabs.hall || 'week') === tab) render(); } catch (e) {} });
+    }
     var mine = data.mine || { win: 0, tr: 0, rank: 0, w: 0, d: 0, l: 0 };
     /* SAIDI_PATCH:hall-local-v1 — لو مفيش غير صفي على الجهاز، اعرض اللي موجود بدل جدول فاضي */
     var mineOnly = !(data.rows && data.rows.length > 1);
@@ -26356,9 +26462,9 @@ body.sa-broadcast[data-sa-weather="rain"] canvas{filter:brightness(.9) saturate(
     ks.appendChild(kpi('مركزي', (mine.rank || '—') + ' / ' + data.rows.length));
     bd.appendChild(ks);
 
-    if (!data.dated) {
+    if (!data.dated && !data.cloud) {
       bd.appendChild(h('div', 'q4-warn', 'مفيش ماتشات مسجلة بتاريخ في الفترة دي على الجهاز، فالنقاط الأسبوعية/الشهرية مش محسوبة. الترتيب تحت مرتّب بإجمالي النقاط، وأي مدرب من غير ماتشات مؤرخة بيظهر «—».'));
-    }
+     }
 
     if (mineOnly) {
       var hlRow = data.mine || {};
@@ -26381,11 +26487,11 @@ body.sa-broadcast[data-sa-weather="rain"] canvas{filter:brightness(.9) saturate(
       hlTx.appendChild(h('div', 'pr', hlParts.join(' · ')));
       hlCard.appendChild(hlTx);
       bd.appendChild(hlCard);
-      bd.appendChild(h('div', 'q4-warn', 'ترتيب المدربين التانيين هيظهر أول ما الاتصال بالسيرفر يرجع.'));
+      /* SAIDI-HALL615: الجملة القديمة اتشالت — الترتيب بييجي من السحابة في الجدول */
       var hlAny = !!(data.dated || hlW || hlD || hlL || hlRow.tr);
       bd.appendChild(h('div', 'q4-note', hlAny
         ? 'الأرقام دي من ماتشاتك المحفوظة على الجهاز — مش محتاجة نت ولا سيرفر.'
-        : 'مفيش أي نتايج محفوظة على الجهاز لحد دلوقتي. العب جولة واحدة وبيظهر هنا نقاطك وترتيبك، وترتيب المدربين التانيين أول ما الاتصال بالسيرفر يرجع.'));
+        : 'مفيش أي نتايج محفوظة على الجهاز لحد دلوقتي. العب جولة واحدة وبيظهر هنا نقاطك وترتيبك.'));
       return;
     }
 
@@ -26419,14 +26525,18 @@ body.sa-broadcast[data-sa-weather="rain"] canvas{filter:brightness(.9) saturate(
 
       row.appendChild(h('td', null, r.win == null ? '—' : N(r.win)));
       row.appendChild(h('td', null, N(r.total)));
-      row.appendChild(h('td', null, N(r.tr)));
+      row.appendChild(h('td', null, (r.cloud && !r.tr) ? '—' : N(r.tr)));
       row.addEventListener('click', function (ev) { ev.preventDefault(); openCoach(r, tab); });
       tbody.appendChild(row);
     });
     tbl.appendChild(tbody);
     bd.appendChild(tbl);
-    bd.appendChild(h('div', 'q4-note', 'اضغط على أي مدرب يفتح كارت فيه بياناته وبيانات فريقه. النقاط محسوبة ٣ فوز / ١ تعادل من الماتشات المسجلة على الجهاز.'));
-    bd.appendChild(h('div', 'q4-warn', 'الترتيب السحابي مش متاح دلوقتي — الحصة اليومية بتاعة قاعدة البيانات خلصت. الشاشة بتقرا من الجهاز بس ومش بتحاول تتصل.'));
+    bd.appendChild(h('div', 'q4-note', data.cloud
+       ? 'اضغط على أي مدرب يفتح كارت فيه بياناته. نقاط الفترة من مستندك في السحابة، وباقي المدربين من بروفايلاتهم (XP والماتشات) — ٣ فوز / ١ تعادل.'
+       : 'اضغط على أي مدرب يفتح كارت فيه بياناته وبيانات فريقه. النقاط محسوبة ٣ فوز / ١ تعادل من الماتشات المسجلة على الجهاز.'));
+    bd.appendChild(h('div', 'q4-warn', data.cloud
+       ? 'الأرقام دي متزامنة مع السحابة دلوقتي. لو السيرفر ماردش، الشاشة بتعرض اللي على الجهاز بدل ما تفضل فاضية.'
+       : 'مش قادر أقرا من السيرفر في اللحظة دي — الشاشة بتعرض اللي على الجهاز، وبتحاول تاني أول ما تفتحها.'));
   }
 
   /* ---------- كارت المدرب ---------- */
