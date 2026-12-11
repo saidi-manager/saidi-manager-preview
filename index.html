@@ -29040,7 +29040,19 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
                 var rec = G.byPath[path + '|tx'] || (G.byPath[path + '|tx'] = { sig: '', at: 0 });
                 var now = Date.now();
                 if (sig === rec.sig) { G.skippedSame++; return this; }
-                /* SAIDI-B615AB: تغيير حقيقي على career_saves مايتقصّش أبدًا — البصمة المطابقة بس هي اللي بتتخطى */
+                /* SAIDI-B615AC: تغيير حقيقي مايتلغيش — بس لو جاي خلال ١٫٥ ثانية من كتابة، بنأجّله مرة واحدة بحمولة جديدة من الحالة الحالية */
+                if (now - rec.at < 1500) {
+                  G.trailSkip = (G.trailSkip || 0) + 1;
+                  try {
+                    if (!G.trailT) {
+                      G.trailT = setTimeout(function(){
+                        G.trailT = null;
+                        try { if (typeof window.__saidi591SaveNow === 'function') window.__saidi591SaveNow(); } catch(eT2){}
+                      }, 1600);
+                    }
+                  } catch(eT) {}
+                  return this;
+                }
                 rec.sig = sig; rec.at = now; G.sent++;
                 try { G.log = (G.log || []); G.log.push({ p: path, t: now, kind: 'tx-change' }); if (G.log.length > 50) G.log.shift(); } catch(eLT) {}
               }
