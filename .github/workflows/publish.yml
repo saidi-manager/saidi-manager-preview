@@ -1047,8 +1047,8 @@ jobs:
       - name: Stage 615 preview at subpath
         run: |
           test -f preview615/index.html
-          test "$(stat -c%s preview615/index.html)" -eq 3732062
-          test "$(md5sum preview615/index.html | cut -d' ' -f1)" = "45a2fb02dbc9cb171879199c6b29e834"
+          test "$(stat -c%s preview615/index.html)" -eq 3732346
+          test "$(md5sum preview615/index.html | cut -d' ' -f1)" = "e8680c738f8ddc887c3cf9ab06258dbf"
           rm -rf /tmp/site615
           cp -a site /tmp/site615
           cp preview615/index.html /tmp/site615/index.html
