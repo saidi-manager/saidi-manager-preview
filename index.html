@@ -29094,8 +29094,9 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
 
 <script id="saidi-b615g">
 /* SAIDI-B615G — مسح شامل لمرة واحدة: أي مرجع لاعب مش في القايمة الحالية */
+/* SAIDI-B615P — صفر حذف: مفيش splice ولا null لأي صف إحصائي أو كارت */
 (function(){
-  var LOG = { at:0, replaced:[], removed:[], backup:false, runs:0 };
+  var LOG = { at:0, replaced:[], removed:[], skipped:[], backup:false, runs:0 };
   window.__SAIDI_B615G = LOG;
 
   function norm(v){ return String(v == null ? '' : v).replace(/\s+/g,' ').trim(); }
@@ -29162,10 +29163,11 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
       if (!row || typeof row !== 'object') continue;
       var nm = norm(row.name);
       if (!nm) continue;
-      if (!idx.byName[nm]) {
-        if (!fixStatRow(row, idx, used, where, prefer)) { LOG.removed.push({ where: where, name: nm }); list.splice(i, 1); changed = true; }
-        else changed = true;
-      } else used[nm] = 1;
+      if (idx.byName[nm]) { used[nm] = 1; continue; }
+      /* SAIDI-B615P: صفر حذف — صفوف الخصم أو اللي مش متأكدين من ناديها تتساب زي ما هي */
+      if (norm(row.team) !== mine()) { LOG.skipped.push({ where: where, name: nm, why: 'other-team' }); continue; }
+      if (!fixStatRow(row, idx, used, where, prefer)) { LOG.skipped.push({ where: where, name: nm, why: 'no-real-player' }); continue; }
+      changed = true;
     }
     return changed;
   }
@@ -29180,8 +29182,10 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
       var nm = norm(row.name);
       if (!nm) return;
       if (idx.byName[nm]) { used[nm] = 1; return; }
+      /* SAIDI-B615P: صفر حذف — مش بنمسح كارت، بنسيبه زي ما هو */
+      if (norm(row.team) !== mine()) { LOG.skipped.push({ where: where, name: nm, why: 'other-team' }); return; }
       var real = pickReal(idx, used, prefer);
-      if (!real) { map[k] = null; LOG.removed.push({ where: where, name: nm }); changed = true; return; }
+      if (!real) { LOG.skipped.push({ where: where, name: nm, why: 'no-real-player' }); return; }
       used[norm(real.name)] = 1;
       LOG.replaced.push({ where: where, from: nm, to: real.name });
       row.name = real.name;
@@ -29203,8 +29207,7 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
       var owner = norm(o.team || o.club || o.fromClub || '');
       var mine = norm((st() && st().club && st().club.name) || '');
       if (!idx.byName[nm] && owner && owner !== mine) {
-        LOG.removed.push({ where: where, name: nm, kind: 'offer' });
-        list.splice(i, 1); changed = true;
+        LOG.skipped.push({ where: where, name: nm, kind: 'offer' });
       }
     }
     return changed;
