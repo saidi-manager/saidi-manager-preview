@@ -29040,8 +29040,9 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
                 var rec = G.byPath[path + '|tx'] || (G.byPath[path + '|tx'] = { sig: '', at: 0 });
                 var now = Date.now();
                 if (sig === rec.sig) { G.skippedSame++; return this; }
-                if (now - rec.at < 20000) { G.skippedGap++; return this; }
+                /* SAIDI-B615AB: تغيير حقيقي على career_saves مايتقصّش أبدًا — البصمة المطابقة بس هي اللي بتتخطى */
                 rec.sig = sig; rec.at = now; G.sent++;
+                try { G.log = (G.log || []); G.log.push({ p: path, t: now, kind: 'tx-change' }); if (G.log.length > 50) G.log.shift(); } catch(eLT) {}
               }
             } catch(e){}
             return ts.apply(this, arguments);
