@@ -29012,7 +29012,8 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
               return os.apply(this, arguments);
             }
             /* SAIDI-B615S: البصمة اتغيرت = كتابة فورية، مفيش hold ولا gap */
-            G.skippedGap = G.skippedGap;
+            rec.sig = sig; rec.at = now; G.sent++;
+            try { G.log = (G.log || []); G.log.push({ p: path, t: now, kind: 'change' }); if (G.log.length > 50) G.log.shift(); } catch(eL2) {}
           }
           return os.apply(this, arguments);
         };
