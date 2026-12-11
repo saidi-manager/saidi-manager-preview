@@ -14974,6 +14974,10 @@ function generateSaidiGossip({ club, coach, player, rivalClub, category = null }
   }
   function injectAdmin() {
     try {
+      /* SAIDI-HF615: زرار «توليد جولة توقعات جديدة» وزرار «فتح كل السيناريوهات للاختبار»
+         اتشالوا من القائمة الجانبية. السيناريوهات بتتفتح بالتقدم، وأدوات الاختبار
+         مكانها لوحة الأدمن السرية بس. */
+      if (true) return;
       if (!isAdmin()) return;
       var anchor = document.getElementById("sm-nav-head") || document.querySelector(".sm-nav");
       if (!anchor || document.getElementById("md-admin-box")) return;
@@ -17649,7 +17653,7 @@ body{padding-top:var(--header-h,109px)!important}
         el("div", { style: C.title }, "ناشئينك — صعود وبيع"),
         el("span", { style: C.chip }, arNum(squad.length) + " ناشئ")),
       el("div", { style: Object.assign({}, C.sub, { marginBottom: 7 }) },
-        "الفريق الأول: " + arNum(squadCount) + " من ٢٨. صعّد اللي يستاهل، أو بيع اللي مش في خطتك وفلوسه تدخل الخزينة. المباريات بتزود خبرة اللاعيبة اللي بتلعب، والتقييم بيطلع بالتمرين والمعسكر."),
+        "الفريق الأول: " + arNum(squadCount) + " من ٣٤. صعّد اللي يستاهل، أو بيع اللي مش في خطتك وفلوسه تدخل الخزينة. المباريات بتزود خبرة اللاعيبة اللي بتلعب، والتقييم بيطلع بالتمرين والمعسكر."),
       squad.slice().sort(function (a, b) { return (Number(b.rating) || 0) - (Number(a.rating) || 0); }).map(function (p) {
         var fee = youthValue(p);
         var isConfirm = confirming === p.id;
@@ -23209,7 +23213,7 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
           card.appendChild(b1); card.appendChild(b2);
           d.appendChild(card);
         });
-      }).catch(function (e) { say('قراءة الدوريات رفضت: ' + (e && (e.code || e.message) || e)); });
+      }).catch(function (e) { say('دوري الكوتشين مش متاح دلوقتي — جرّب تاني بعد شوية.'); });
       return;
     }
     var back = el('button', null, '← رجوع'); back.setAttribute('data-act', 'back'); d.appendChild(back);
@@ -23256,7 +23260,7 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
   L.close = function () { var b = document.getElementById('sl615'); if (b) b.classList.remove('on'); };
 })();
 
-(function(){/* SAIDI-LEAGUE615 - زر الدخول */if(window.__saidiLeagueCta615)return;window.__saidiLeagueCta615=function(){try{if(!window.__SAIDI_LEAGUE615)return;if(document.getElementById("saidi-league-cta"))return;if(localStorage.getItem("saidi_signed_out_v1")==="1")return;if(document.getElementById("saidi-auth-page"))return;var host=document.querySelector(".sm-main")||document.body;if(!host)return;var b=document.createElement("button");b.id="saidi-league-cta";b.type="button";b.textContent="دوري الكوتشين — أونلاين";b.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;margin:6px 0;padding:12px;min-height:44px;border-radius:12px;background:#173a63;border:1px solid #2a5b8f;color:#eaf3ff;font-weight:900";b.onclick=function(ev){ev.preventDefault();ev.stopPropagation();try{window.__SAIDI_LEAGUE615.open();}catch(e){}};host.insertBefore(b,host.firstChild);}catch(e){}};})();
+(function(){/* SAIDI-LEAGUE615 - زر الدخول */if(window.__saidiLeagueCta615)return;/* SAIDI-HF615: الزر اتشال من الشريط العام ومن التبويبات — مكانه الديوان/قسم الدوريات */window.__saidiLeagueCta615=function(){return;try{if(!window.__SAIDI_LEAGUE615)return;if(document.getElementById("saidi-league-cta"))return;if(localStorage.getItem("saidi_signed_out_v1")==="1")return;if(document.getElementById("saidi-auth-page"))return;var host=document.querySelector(".sm-main")||document.body;if(!host)return;var b=document.createElement("button");b.id="saidi-league-cta";b.type="button";b.textContent="دوري الكوتشين — أونلاين";b.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;margin:6px 0;padding:12px;min-height:44px;border-radius:12px;background:#173a63;border:1px solid #2a5b8f;color:#eaf3ff;font-weight:900";b.onclick=function(ev){ev.preventDefault();ev.stopPropagation();try{window.__SAIDI_LEAGUE615.open();}catch(e){}};host.insertBefore(b,host.firstChild);}catch(e){}};})();
 </script><script>/* SAIDI-BANNERLAYOUT615 */
 (function(){if(window.__SAIDI_BANNER_LAYOUT615)return;window.__SAIDI_BANNER_LAYOUT615="v1";function navH(){try{var n=document.getElementById("sa-bnav");if(!n)return 0;var cs=getComputedStyle(n);if(!cs||cs.display==="none"||cs.visibility==="hidden")return 0;var r=n.getBoundingClientRect();return (r.height>0)?Math.round(r.height):0;}catch(e){return 0;}}function vis(e){if(!e)return false;try{var cs=getComputedStyle(e);return cs.display!=="none"&&cs.visibility!=="hidden"&&Number(cs.opacity)>0&&e.getBoundingClientRect().height>0;}catch(x){return false;}}function tick(){try{var w=document.getElementById("saidi-save-warn-514")||document.getElementById("saidi-save-warn");var sl=document.getElementById("saidi-sl-status");if(vis(w)){var nh=navH();/* SAIDI-BANNERLAYOUT615C: مكان محسوب من rect التنقل */var _n=document.getElementById("sa-bnav");if(_n){var _r=_n.getBoundingClientRect();if(_r.width>=window.innerWidth*0.8){w.style.setProperty("left","8px","important");w.style.setProperty("right","8px","important");w.style.setProperty("bottom",Math.round(_r.height)+8+"px","important");}else{w.style.setProperty("left",Math.round(_r.right)+8+"px","important");w.style.setProperty("right","8px","important");w.style.setProperty("bottom","8px","important");}}if(sl)try{sl.style.display="none";}catch(e2){}}}catch(e){}}setInterval(tick,700);tick();})();
 </script><script id="saidi-b615r">
