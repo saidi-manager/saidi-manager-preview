@@ -2723,7 +2723,7 @@ try { __saidiStandingsFix592(); } catch (e) {}
   function __saidiOnlineUIOn() { try { return window.__SAIDI_ONLINE_UI !== false; } catch (e) { return true; } }
   /* ---------- زر الدخول: جنب اختيار «العب مع صاحب» ---------- */
   function mountCta() {
-    if (!__saidiOnlineUIOn()) return;   /* SAIDI-PATCH-539 */
+    if (!__saidiOnlineUIOn()) { try { window.__saidiLeagueCta615 && window.__saidiLeagueCta615(); } catch (e) {} return; }   /* SAIDI-PATCH-539 + SAIDI-LEAGUE615 */
     if (document.getElementById('saidi-online-cta')) return;
     /* SAIDI-PATCH-535-3: الزر مش بيتعمل في الدوم قبل لاعب مسجل بنادي */
     try {
@@ -22958,7 +22958,246 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
 (function(){function set(){try{if(window.__saidiMyClubName)return;var n='';try{var c=JSON.parse(localStorage.getItem('saidi_club_data_v13')||'null');if(c){n=c.name||c.clubName||'';}}catch(e){}if(!n){try{var o=JSON.parse(localStorage.getItem('saidi_career_v1')||'null');if(o){n=(o.club&&o.club.name)||o.clubName||(o.myClub&&o.myClub.name)||'';}}catch(e){}}if(n)window.__saidiMyClubName=String(n).trim();}catch(e){}}set();document.addEventListener('DOMContentLoaded',set);setInterval(set,3000);})();
 </script>
 <!-- SAIDI-MAILARCH2-615 -->
-<script>/* SAIDI-SYNCTRACE615 - مؤشر المزامنة الحقيقي */(function(){if(window.__SAIDI_SYNC_615)return;var el=null,th=null,last=null;function mk(){if(el&&el.parentNode)return el;el=document.createElement("div");el.id="saidi-sync-615";el.setAttribute("dir","rtl");el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:2147483000;max-width:88vw;padding:9px 14px;border-radius:14px;font:600 13px/1.45 system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.35);pointer-events:none;display:none;text-align:center;white-space:pre-line;transition:opacity .25s ease;opacity:0";(document.body||document.documentElement).appendChild(el);return el;}function show(kind,detail){try{var e=mk();if(th){clearTimeout(th);th=null;}last={kind:kind,detail:detail||""};if(kind==="paused"){e.style.background="rgba(120,53,15,.96)";e.textContent="تقدمك مش بيتزامن دلوقتي\nبنعيد المحاولة تلقائيًا";}else if(kind==="stale"){e.style.background="rgba(30,64,175,.96)";e.textContent="فيه نسخة أحدث على السيرفر\nالشاشة اتحدّثت لآخر نسخة";th=setTimeout(function(){try{hide();}catch(_){}},7000);}else{return;}e.style.display="block";requestAnimationFrame(function(){e.style.opacity="1";});}catch(_){}}function hide(){try{last=null;if(th){clearTimeout(th);th=null;}if(!el)return;el.style.opacity="0";setTimeout(function(){try{if(el&&el.style.opacity==="0")el.style.display="none";}catch(_){}},260);}catch(_){}}window.__SAIDI_SYNC_615={show:show,hide:hide,state:function(){return last;}};})();</script></body>
+<script>/* SAIDI-SYNCTRACE615 - مؤشر المزامنة الحقيقي */(function(){if(window.__SAIDI_SYNC_615)return;var el=null,th=null,last=null;function mk(){if(el&&el.parentNode)return el;el=document.createElement("div");el.id="saidi-sync-615";el.setAttribute("dir","rtl");el.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:2147483000;max-width:88vw;padding:9px 14px;border-radius:14px;font:600 13px/1.45 system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;color:#fff;box-shadow:0 6px 22px rgba(0,0,0,.35);pointer-events:none;display:none;text-align:center;white-space:pre-line;transition:opacity .25s ease;opacity:0";(document.body||document.documentElement).appendChild(el);return el;}function show(kind,detail){try{var e=mk();if(th){clearTimeout(th);th=null;}last={kind:kind,detail:detail||""};if(kind==="paused"){e.style.background="rgba(120,53,15,.96)";e.textContent="تقدمك مش بيتزامن دلوقتي\nبنعيد المحاولة تلقائيًا";}else if(kind==="stale"){e.style.background="rgba(30,64,175,.96)";e.textContent="فيه نسخة أحدث على السيرفر\nالشاشة اتحدّثت لآخر نسخة";th=setTimeout(function(){try{hide();}catch(_){}},7000);}else{return;}e.style.display="block";requestAnimationFrame(function(){e.style.opacity="1";});}catch(_){}}function hide(){try{last=null;if(th){clearTimeout(th);th=null;}if(!el)return;el.style.opacity="0";setTimeout(function(){try{if(el&&el.style.opacity==="0")el.style.display="none";}catch(_){}},260);}catch(_){}}window.__SAIDI_SYNC_615={show:show,hide:hide,state:function(){return last;}};})();</script><script>/* SAIDI-LEAGUE615 */
+
+/* SAIDI-LEAGUE615 — دوري الكوتشين الأونلاين (طبقة بيانات + واجهة)
+   الشكل مطابق لقواعد Firestore المنشورة:
+   leagues_online/{id}: name, ownerUid, ownerName, createdAt, updatedAt, status(open|running|done), season, clubCount
+   leagues_online/{id}/members/{uid}: uid, name, joinedAt
+   leagues_online/{id}/results/{rid}: aUid, bUid, aName, bName, aGoals, bGoals, playedAt, reportedBy   (write-once)
+   leagues_online/{id}/conflicts/{cid}: leagueId, aUid, bUid, reportA{aGoals,bGoals}, reportB{aGoals,bGoals}, createdAt, reportedBy
+   مفيش جدول مخزّن: الجدول بيتحسب من results. conflicts للاطلاع بس — مفيش منطق بيستنى حلها. */
+(function () {
+  if (window.__SAIDI_LEAGUE615) return;
+  var L = {};
+  window.__SAIDI_LEAGUE615 = L;
+
+  var NOTE = 'دي نتيجتك انت. الجدول بيمشي على أول نتيجة تتسجل — لو الخصم سجل نتيجة تانية، اللي هيتحسب هو الأولى، والخلاف بيظهر للاطلاع بس.';
+
+  function db() { try { return window.db || (window.firebase && firebase.firestore()); } catch (e) { return null; } }
+  function me() {
+    var u = null;
+    try { u = window.firebase && firebase.auth().currentUser; } catch (e) { u = null; }
+    if (!u) return null;
+    var nm = '';
+    try { var cu = JSON.parse(localStorage.getItem('saidi_curr_user_v13') || 'null'); nm = (cu && (cu.name || cu.club || cu.email)) || ''; } catch (e) {}
+    return { uid: u.uid, email: u.email || '', name: String(nm || u.email || 'مدرب').slice(0, 40) };
+  }
+  L.me = me; L.NOTE = NOTE;
+
+  /* ---------- طبقة البيانات ---------- */
+  L.createLeague = function (name, clubCount) {
+    var u = me(), d = db(); if (!u || !d) return Promise.reject(new Error('no-auth'));
+    var nm = String(name || '').trim(); if (nm.length < 2) return Promise.reject(new Error('name-short'));
+    var cc = Number(clubCount) || 0;
+    return d.collection('leagues_online').add({
+      name: nm.slice(0, 40), ownerUid: u.uid, ownerName: u.name,
+      createdAt: Date.now(), updatedAt: Date.now(),
+      status: 'open', season: 1, clubCount: (cc >= 2 && cc <= 40) ? cc : 20
+    });
+  };
+
+  L.listLeagues = function (limit) {
+    var d = db(); if (!d) return Promise.reject(new Error('no-db'));
+    return d.collection('leagues_online').limit(limit || 20).get().then(function (s) {
+      var a = []; s.forEach(function (x) { var v = x.data() || {}; v.id = x.id; a.push(v); });
+      a.sort(function (p, q) { return (q.createdAt || 0) - (p.createdAt || 0); });
+      return a;
+    });
+  };
+
+  L.join = function (leagueId) {
+    var u = me(), d = db(); if (!u || !d) return Promise.reject(new Error('no-auth'));
+    return d.collection('leagues_online').doc(leagueId).collection('members').doc(u.uid)
+      .set({ uid: u.uid, name: u.name, joinedAt: Date.now() });
+  };
+
+  L.members = function (leagueId) {
+    var d = db(); if (!d) return Promise.reject(new Error('no-db'));
+    return d.collection('leagues_online').doc(leagueId).collection('members').get().then(function (s) {
+      var a = []; s.forEach(function (x) { a.push(x.data() || {}); }); return a;
+    });
+  };
+
+  L.results = function (leagueId) {
+    var d = db(); if (!d) return Promise.reject(new Error('no-db'));
+    return d.collection('leagues_online').doc(leagueId).collection('results').get().then(function (s) {
+      var a = []; s.forEach(function (x) { var v = x.data() || {}; v.id = x.id; a.push(v); });
+      a.sort(function (p, q) { return (p.playedAt || 0) - (q.playedAt || 0); }); return a;
+    });
+  };
+
+  /* write-once: بيتبعت بس بعد ما الشاشة تعرض النتيجة ويأكد المستخدم */
+  L.submitResult = function (leagueId, res) {
+    var u = me(), d = db(); if (!u || !d) return Promise.reject(new Error('no-auth'));
+    var aG = Math.max(0, Math.min(99, Number(res.aGoals) || 0));
+    var bG = Math.max(0, Math.min(99, Number(res.bGoals) || 0));
+    var aU = String(res.aUid || ''), bU = String(res.bUid || '');
+    if (!aU || !bU || aU === bU) return Promise.reject(new Error('bad-parties'));
+    if (aU !== u.uid && bU !== u.uid) return Promise.reject(new Error('not-a-party'));
+    var rid = 'r' + (Date.now()) + '_' + aU.slice(-6) + '_' + bU.slice(-6);
+    return d.collection('leagues_online').doc(leagueId).collection('results').doc(rid).set({
+      aUid: aU, bUid: bU, aName: String(res.aName || '').slice(0, 40), bName: String(res.bName || '').slice(0, 40),
+      aGoals: aG, bGoals: bG, playedAt: Date.now(), reportedBy: u.uid
+    }).then(function () { return rid; });
+  };
+
+  /* الخلاف للاطلاع فقط */
+  L.flagConflict = function (leagueId, aUid, bUid, repA, repB) {
+    var u = me(), d = db(); if (!u || !d) return Promise.reject(new Error('no-auth'));
+    return d.collection('leagues_online').doc(leagueId).collection('conflicts').add({
+      leagueId: leagueId, aUid: String(aUid), bUid: String(bUid),
+      reportA: { aGoals: Math.max(0, Math.min(99, Number(repA && repA.aGoals) || 0)), bGoals: Math.max(0, Math.min(99, Number(repA && repA.bGoals) || 0)) },
+      reportB: { aGoals: Math.max(0, Math.min(99, Number(repB && repB.aGoals) || 0)), bGoals: Math.max(0, Math.min(99, Number(repB && repB.bGoals) || 0)) },
+      createdAt: Date.now(), reportedBy: u.uid
+    });
+  };
+
+  /* ---------- الجدول المشتق (مفيش جدول مخزّن) ---------- */
+  L.table = function (members, results) {
+    var rows = {}, i;
+    (members || []).forEach(function (m) {
+      var k = String(m.uid || ''); if (!k) return;
+      rows[k] = { uid: k, name: String(m.name || k), p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 };
+    });
+    function row(uid, nm) {
+      if (!rows[uid]) rows[uid] = { uid: uid, name: nm || uid, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 };
+      return rows[uid];
+    }
+    (results || []).forEach(function (r) {
+      var A = row(String(r.aUid || ''), r.aName), B = row(String(r.bUid || ''), r.bName);
+      if (A.uid === B.uid) return;
+      var ag = Number(r.aGoals) || 0, bg = Number(r.bGoals) || 0;
+      A.p++; B.p++; A.gf += ag; A.ga += bg; B.gf += bg; B.ga += ag;
+      if (ag > bg) { A.w++; B.l++; A.pts += 3; }
+      else if (ag < bg) { B.w++; A.l++; B.pts += 3; }
+      else { A.d++; B.d++; A.pts++; B.pts++; }
+    });
+    var out = []; for (var k in rows) if (rows.hasOwnProperty(k)) out.push(rows[k]);
+    out.sort(function (p, q) { return (q.pts - p.pts) || ((q.gf - q.ga) - (p.gf - p.ga)) || (q.gf - p.gf) || String(p.name).localeCompare(String(q.name)); });
+    for (i = 0; i < out.length; i++) out[i].rank = i + 1;
+    return out;
+  };
+
+  /* ---------- واجهة ---------- */
+  var CSS = '#sl615{position:fixed;inset:0;z-index:99999;background:rgba(4,10,18,.94);color:#e8f1ff;font-family:Tahoma,system-ui,sans-serif;display:none;flex-direction:column}'
+    + '#sl615.on{display:flex}#sl615 .bar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:#0b1a2b;border-bottom:1px solid #1e3a5f}'
+    + '#sl615 .bar b{flex:1;font-size:15px}#sl615 button{background:#14304d;color:#e8f1ff;border:1px solid #2a5b8f;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer}'
+    + '#sl615 button.p{background:#166534;border-color:#22c55e}#sl615 button.x{background:#5b1a1a;border-color:#ef4444}'
+    + '#sl615 .body{flex:1;overflow:auto;padding:10px 12px}#sl615 .card{background:#0e1f33;border:1px solid #1e3a5f;border-radius:10px;padding:10px;margin-bottom:8px}'
+    + '#sl615 table{width:100%;border-collapse:collapse;font-size:12px}#sl615 th,#sl615 td{border-bottom:1px solid #1e3a5f;padding:5px 4px;text-align:center}'
+    + '#sl615 .msg{font-size:12px;opacity:.85;margin:6px 0}#sl615 .note{font-size:12px;line-height:1.7;background:#132a44;border:1px solid #2a5b8f;border-radius:8px;padding:8px;margin:8px 0}';
+  var st = { league: null };
+
+  function el(t, cls, txt) { var e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function box() {
+    var b = document.getElementById('sl615');
+    if (b) return b;
+    var s = document.createElement('style'); s.textContent = CSS; document.head.appendChild(s);
+    b = el('div'); b.id = 'sl615';
+    b.innerHTML = '<div class="bar"><b>دوري الكوتشين الأونلاين</b><button class="x" data-act="close">إغلاق</button></div><div class="body"></div>';
+    document.body.appendChild(b);
+    b.addEventListener('click', function (ev) {
+      var t = ev.target, act = t && t.getAttribute && t.getAttribute('data-act');
+      if (!act) return;
+      if (act === 'close') b.classList.remove('on');
+      else if (act === 'create') doCreate();
+      else if (act === 'join') doJoin(t.getAttribute('data-id'));
+      else if (act === 'open') openLeague(t.getAttribute('data-id'));
+      else if (act === 'confirm') doSubmit(t);
+      else if (act === 'back') { st.league = null; render(); }
+    });
+    return b;
+  }
+  function body() { return box().querySelector('.body'); }
+  function say(msg) { var d = body(); var m = el('div', 'msg', msg); d.insertBefore(m, d.firstChild); }
+
+  function doCreate() {
+    var nm = prompt('اسم الدوري؟'); if (!nm) return;
+    var cc = prompt('عدد الأندية؟ (٢–٤٠)', '20');
+    L.createLeague(nm, cc).then(function () { say('اتعمل الدوري.'); render(); })
+      .catch(function (e) { say('مقدرتش أعمل الدوري: ' + (e && (e.code || e.message) || e)); });
+  }
+  function doJoin(id) {
+    L.join(id).then(function () { say('انضميت.'); render(); })
+      .catch(function (e) { say('الانضمام رفض: ' + (e && (e.code || e.message) || e)); });
+  }
+  function openLeague(id) { st.league = id; render(); }
+  function doSubmit(btn) {
+    var id = st.league, a = btn.getAttribute('data-a'), b = btn.getAttribute('data-b');
+    var ag = Number(document.getElementById('sl615-ga').value), bg = Number(document.getElementById('sl615-gb').value);
+    btn.disabled = true;
+    L.submitResult(id, { aUid: a, bUid: b, aName: btn.getAttribute('data-an'), bName: btn.getAttribute('data-bn'), aGoals: ag, bGoals: bg })
+      .then(function (rid) { say('النتيجة اتسجلت نهائي (write-once): ' + rid); render(); })
+      .catch(function (e) { btn.disabled = false; say('النتيجة مرفوضة: ' + (e && (e.code || e.message) || e)); });
+  }
+
+  function render() {
+    var d = body(); d.innerHTML = '';
+    if (!st.league) {
+      var c = el('div', 'card');
+      c.innerHTML = '<div style="margin-bottom:8px">اختار دوري أو اعمل واحد:</div>';
+      var cb = el('button', 'p', '+ دوري جديد'); cb.setAttribute('data-act', 'create'); c.appendChild(cb);
+      d.appendChild(c);
+      L.listLeagues().then(function (a) {
+        if (!a.length) { say('مفيش دوريات لسه.'); return; }
+        a.forEach(function (x) {
+          var card = el('div', 'card');
+          card.appendChild(el('div', null, x.name + ' • ' + (x.status || '') + ' • ' + (x.clubCount || 0) + ' نادي'));
+          var b1 = el('button', 'p', 'فتح'); b1.setAttribute('data-act', 'open'); b1.setAttribute('data-id', x.id);
+          var b2 = el('button', null, 'انضم'); b2.setAttribute('data-act', 'join'); b2.setAttribute('data-id', x.id);
+          card.appendChild(b1); card.appendChild(b2);
+          d.appendChild(card);
+        });
+      }).catch(function (e) { say('قراءة الدوريات رفضت: ' + (e && (e.code || e.message) || e)); });
+      return;
+    }
+    var back = el('button', null, '← رجوع'); back.setAttribute('data-act', 'back'); d.appendChild(back);
+    var u = me();
+    Promise.all([L.members(st.league), L.results(st.league)]).then(function (r) {
+      var members = r[0], results = r[1], tbl = L.table(members, results);
+      var c = el('div', 'card');
+      var html = '<div style="margin-bottom:6px">الجدول (' + members.length + ' مدرب)</div>';
+      html += '<table><tr><th>#</th><th>المدرب</th><th>ل</th><th>ف</th><th>ت</th><th>خ</th><th>له</th><th>عليه</th><th>نقاط</th></tr>';
+      tbl.forEach(function (x) { html += '<tr><td>' + x.rank + '</td><td>' + x.name + '</td><td>' + x.p + '</td><td>' + x.w + '</td><td>' + x.d + '</td><td>' + x.l + '</td><td>' + x.gf + '</td><td>' + x.ga + '</td><td><b>' + x.pts + '</b></td></tr>'; });
+      html += '</table>';
+      c.innerHTML = html;
+      d.appendChild(c);
+
+      if (u && members.length >= 2) {
+        var other = members.filter(function (m) { return m.uid !== u.uid; })[0];
+        if (other) {
+          var rc = el('div', 'card');
+          rc.innerHTML = '<div style="margin-bottom:6px">نتيجة مباراة</div>'
+            + '<div class="note">' + NOTE + '</div>'
+            + '<div style="display:flex;gap:6px;align-items:center;justify-content:center">'
+            + '<span>' + (u.name || 'أنا') + '</span>'
+            + '<input id="sl615-ga" type="number" min="0" max="99" value="0" style="width:52px;text-align:center">'
+            + '<span>-</span>'
+            + '<input id="sl615-gb" type="number" min="0" max="99" value="0" style="width:52px;text-align:center">'
+            + '<span>' + (other.name || 'الخصم') + '</span></div>';
+          var btn = el('button', 'p', 'تأكيد النتيجة');
+          btn.setAttribute('data-act', 'confirm'); btn.setAttribute('data-a', u.uid); btn.setAttribute('data-b', other.uid);
+          btn.setAttribute('data-an', u.name || ''); btn.setAttribute('data-bn', other.name || '');
+          rc.appendChild(btn);
+          d.appendChild(rc);
+        }
+      }
+      if (results.length) {
+        var hc = el('div', 'card');
+        hc.innerHTML = '<div style="margin-bottom:6px">النتايج المسجلة (' + results.length + ')</div>'
+          + results.map(function (x) { return '<div class="msg">' + (x.aName || '') + ' ' + x.aGoals + ' - ' + x.bGoals + ' ' + (x.bName || '') + '</div>'; }).join('');
+        d.appendChild(hc);
+      }
+    }).catch(function (e) { say('تحميل الدوري فشل: ' + (e && (e.code || e.message) || e)); });
+  }
+
+  L.open = function () { box().classList.add('on'); st.league = null; render(); };
+  L.close = function () { var b = document.getElementById('sl615'); if (b) b.classList.remove('on'); };
+})();
+
+(function(){/* SAIDI-LEAGUE615 - زر الدخول */if(window.__saidiLeagueCta615)return;window.__saidiLeagueCta615=function(){try{if(!window.__SAIDI_LEAGUE615)return;if(document.getElementById("saidi-league-cta"))return;if(localStorage.getItem("saidi_signed_out_v1")==="1")return;if(document.getElementById("saidi-auth-page"))return;var host=document.querySelector(".sm-main")||document.body;if(!host)return;var b=document.createElement("button");b.id="saidi-league-cta";b.type="button";b.textContent="دوري الكوتشين — أونلاين";b.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;margin:6px 0;padding:12px;min-height:44px;border-radius:12px;background:#173a63;border:1px solid #2a5b8f;color:#eaf3ff;font-weight:900";b.onclick=function(ev){ev.preventDefault();ev.stopPropagation();try{window.__SAIDI_LEAGUE615.open();}catch(e){}};host.insertBefore(b,host.firstChild);}catch(e){}};})();
+</script></body>
 <script>/* SA-UI-GUARD-CL2-CL3 */
 (function(){
 function pressEl(){return document.querySelector('div[class*="z-[10050]"]')}
