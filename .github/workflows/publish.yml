@@ -1044,6 +1044,17 @@ jobs:
           FILE=$(python3 -c "import json;print(json.load(open('site/version.json'))['file'])")
           test -f "site/$FILE"
       - uses: actions/configure-pages@v5
+      - name: Stage 615 preview at subpath
+        run: |
+          test -f preview615/index.html
+          test "$(stat -c%s preview615/index.html)" -eq 3713654
+          test "$(md5sum preview615/index.html | cut -d' ' -f1)" = "da7c4b5dbe0ebbef281cc00e47ae4ac6"
+          rm -rf /tmp/site615
+          cp -a site /tmp/site615
+          cp preview615/index.html /tmp/site615/index.html
+          mkdir -p site/saidi-manager-preview615
+          cp -a /tmp/site615/. site/saidi-manager-preview615/
+          ls -l site/saidi-manager-preview615/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
