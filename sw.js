@@ -5,7 +5,7 @@
    3) أول ما نسخة جديدة تاخد السيطرة بنبعت للصفحات SAIDI_SW_UPDATED،
       والصفحة هي اللي تقرر وقت الريفريش (مش أثناء ماتش، ولا وهي مش ظاهرة).
    4) version.json شبكة دايمًا، وممنوع يتخزن. */
-const CACHE = 'saidi-shell-preview-v29';
+const CACHE = 'saidi-shell-preview-v30';
 // كاش الصور منفصل عشان مايتمسحش مع كل بيلد (٥٢ صورة = ١.٦ ميجا)
 const IMG_CACHE = 'saidi-img-preview-v2';
 const IMG_RX = /\/assets\/sponsors\//i;
