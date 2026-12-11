@@ -7749,116 +7749,7 @@ window.__SAIDI_FAILREAD_595=/[?&]failread=1/.test(String((window.location&&windo
     try { G.errors.push({ at: Date.now(), where: where, msg: String((e && (e.message || e)) || e) }); } catch (_l) {}
     try { console.warn('[saidi-596] ' + where + ': ' + String((e && (e.message || e)) || e)); } catch (_l2) {}
   }
-  function seal596(ref) {
-    return ref; /* SAIDI-NOSEAL-609: never fake a write */
-    try {
-      if (!ref || ref.__seal596) return ref;
-      var meths = ['set', 'update', 'delete'];
-      for (var i = 0; i < meths.length; i++) {
-        (function (m) {
-          try {
-            Object.defineProperty(ref, m, {
-              configurable: true, writable: true,
-              value: function () {
-                G.blockedWrites += 1;
-                try { G.rawBlocked = G.rawBlocked || []; G.rawBlocked.push(String((this && this.path) || '?') + ' @' + Date.now()); } catch (_rb) {}
-                try {
-                  var pth = String((this && this.path) || '');
-                  var col = pth.split('/')[0] || '?';
-                  G.blockedBy[col] = (G.blockedBy[col] || 0) + 1;
-                } catch (_c) {}
-                return Promise.resolve({ readonly: true });
-              }
-            });
-          } catch (e) { G.lockFailedCount = (G.lockFailedCount || 0) + 1; log596('seal:' + m, e); }
-        })(meths[i]);
-      }
-      ref.__seal596 = 1;
-    } catch (e) { log596('seal', e); }
-    return ref;
-  }
-
-  function tryLock596() {
-    return 0; /* SAIDI-NOSEAL-609 */
-    try {
-      var FS2 = window.firebase && window.firebase.firestore;
-      if (!FS2 || !FS2.DocumentReference) return 0;
-      if (G.locked > 0 && G.__sealed596) return G.locked;
-      var n = 0;
-      n += lockProto(FS2.DocumentReference.prototype, ['set', 'update', 'delete']);
-      n += lockProto(FS2.WriteBatch && FS2.WriteBatch.prototype, ['set', 'update', 'delete', 'commit']);
-      n += lockProto(FS2.Transaction && FS2.Transaction.prototype, ['set', 'update', 'delete']);
-      n += lockProto(FS2.CollectionReference && FS2.CollectionReference.prototype, ['add']);
-      try {
-        if (FS2.Firestore && FS2.Firestore.prototype && !FS2.Firestore.prototype.__noPersist596) {
-          FS2.Firestore.prototype.enableIndexedDbPersistence = function () {
-            window.__saidiCache = { mode: 'disabled-596', at: Date.now() };
-            return Promise.reject({ code: 'failed-precondition', message: 'persistence disabled in diagnostic build' });
-          };
-          FS2.Firestore.prototype.__noPersist596 = 1;
-          window.__SAIDI_PERSIST_OFF_596 = true;
-        }
-      } catch (_p596) { log596('persist', _p596); }
-      G.locked = n;
-      try {
-        if (FS2.Firestore && FS2.Firestore.prototype && !FS2.Firestore.prototype.__sealed596) {
-          var d1 = FS2.Firestore.prototype.doc;
-          FS2.Firestore.prototype.doc = function () { return seal596(d1.apply(this, arguments)); };
-          FS2.Firestore.prototype.__sealed596 = 1;
-        }
-        if (FS2.CollectionReference && FS2.CollectionReference.prototype && !FS2.CollectionReference.prototype.__sealed596) {
-          var d2 = FS2.CollectionReference.prototype.doc;
-          FS2.CollectionReference.prototype.doc = function () { return seal596(d2.apply(this, arguments)); };
-          FS2.CollectionReference.prototype.__sealed596 = 1;
-        }
-        G.__sealed596 = 1;
-      } catch (_sd) { log596('seal-doc', _sd); }
-      window.__SAIDI_LOCKED_596 = n;
-      return n;
-    } catch (e) { log596('lock', e); return G.locked || 0; }
-  }
-  function lockCheck596() {
-    var out = { docSet: false, docUpdate: false, txSet: false, collAdd: false, ok: false };
-    try {
-      var FS3 = window.firebase && window.firebase.firestore;
-      if (!FS3) return out;
-      out.docSet = !!(FS3.DocumentReference && FS3.DocumentReference.prototype.set && FS3.DocumentReference.prototype.set.__guard594);
-      out.docUpdate = typeof (FS3.DocumentReference && FS3.DocumentReference.prototype.update) === 'function' && !!(FS3.DocumentReference.prototype.update.__guard594);
-      out.txSet = !!(FS3.Transaction && FS3.Transaction.prototype.set && FS3.Transaction.prototype.set.__guard594);
-      out.collAdd = !!(FS3.CollectionReference && FS3.CollectionReference.prototype.add && FS3.CollectionReference.prototype.add.__guard594);
-      out.ok = out.docSet && out.docUpdate && out.txSet && out.collAdd;
-    } catch (e) { log596('check', e); }
-    return out;
-  }
-  window.__SAIDI_LOCK_CHECK_596 = lockCheck596;
-
-  function lockFailed596() {
-    G.lockFailed = true;
-    window.__SAIDI_LOCK_FAILED_596 = true;
-    try {
-      var host = document.createElement('div');
-      host.id = 'saidi-lockfail-596';
-      host.setAttribute('style', 'position:fixed;inset:0;z-index:2147483647;background:#1a0b0b;color:#fecaca;font-family:system-ui,Tahoma,sans-serif;direction:rtl;padding:24px;text-align:center;font-size:18px;line-height:2');
-      host.innerHTML = '<div style="font-size:22px;font-weight:800;color:#f87171;margin-bottom:10px">القفل مش اشتغل — البيلد وقف</div>'
-        + '<div>مفيش أي كتابة على السحابة. اللعبة مش هتفتح في النسخة دي.</div>'
-        + '<div style="font-size:14px;color:#fca5a5;margin-top:14px">locked = 0 · أخطاء: ' + String((G.errors || []).length) + '</div>';
-      document.body.appendChild(host);
-    } catch (e) { log596('lockfail-ui', e); }
-  }
-  var __lockStart596 = Date.now();
-  var __iv596 = setInterval(function () {
-    try {
-      var ck0 = lockCheck596();
-      if (!ck0.ok && window.firebase && window.firebase.firestore) { G.locked = 0; }
-      var n = tryLock596();
-      var ck = lockCheck596();
-      if (n > 0 && ck.ok) { window.__SAIDI_LOCKED_596 = n; G.lockStable = true; updateBar596(); return; }
-      if (Date.now() - __lockStart596 > 5000 && window.firebase && window.firebase.firestore) {
-        try { clearInterval(__iv596); } catch (_c2) {}
-        lockFailed596();
-      }
-    } catch (e) { log596('interval', e); }
-  }, 1000);
+  /* SAIDI-NOLOCK596-612: the 596 lock watchdog was removed; it stopped the game when its own guard was gone */
 
   /* ===== واجهة الشاشة ===== */
   function el(tag, css, text) {
@@ -10512,7 +10403,7 @@ window.__saidiContractFollowUp=function(roll,club,ctx){
     try{ctx.toast&&ctx.toast(leaving.length?("انتهت عقود "+leaving.length+" لاعب ومشيوا من النادي. شوف بريد النادي."):"العقود نقصت سنة. كل اللاعيبة لسه معانا.")}catch(e){}
   }catch(e){try{console.warn("[SAIDI] contracts",e)}catch(_){}}
 };
-const SAIDI_BUILD=611,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
+const SAIDI_BUILD=612,SAIDI_VERSION_URL="version.json",SAIDI_LIVE_BASE="https://saidi-manager.github.io/saidi-manager-live/",SAIDI_APK_URL="https://github.com/saidi-manager/saidi-manager-live/releases/latest/download/saidi-manager.apk",SAIDI_UPDATE_KEY="saidi_update_notice_v1",SAIDI_UPDATE_SESSION_KEY="saidi_update_session_v1",SAIDI_APP_SKIP_KEY="saidi_app_update_skip_v1",
 saidiRunningInApp=()=>{try{return!!/SaidiApp|saidi-manager-app/i.test(String(navigator.userAgent||""))||!0===window.saidiApp||!/^https?:$/.test(String(window.location.protocol||""))}catch(e){return!1}},
 saidiAppVersion=()=>{try{const inj=String(window.__saidiAppVersion||(typeof window.saidiAppVersion==="string"?window.saidiAppVersion:"")||"").trim();if(/^[0-9]+(\.[0-9]+)*$/.test(inj))return inj;const m=/SaidiApp\/([0-9]+(?:\.[0-9]+)*)/i.exec(String(navigator.userAgent||""));return m?m[1]:""}catch(e){return""}},
 saidiVersionCmp=(a,b)=>{try{const x=String(a||"").split("."),y=String(b||"").split("."),n=Math.max(x.length,y.length);for(let i=0;i<n;i++){const p=parseInt(x[i]||"0",10)||0,q=parseInt(y[i]||"0",10)||0;if(p>q)return 1;if(p<q)return -1}return 0}catch(e){return 0}},
