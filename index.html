@@ -28791,13 +28791,108 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
     }, 800);
   };
 
-  /* ضيف: مسار الحفظ مايحاولش يكتب */
+  /* SAIDI-B615K: ضيف مايكتبش + خنق الكتابة */
   try {
     var _sn = window.__saidi591SaveNow;
     if (typeof _sn === 'function' && !_sn.__b128) {
-      var w = function(){ if (F.guest) return; return _sn.apply(this, arguments); };
+      var last = 0, timer = null, stats = window.__SAIDI_WRITE_THROTTLE = { calls:0, sent:0, coalesced:0, skippedHidden:0, lastAt:0 };
+      var w = function(){
+        if (F.guest) return;
+        stats.calls++;
+        try { if (document.hidden) { stats.skippedHidden++; return; } } catch(e){}
+        /* SAIDI-B615N: stale-device حالة نهائية */
+        try {
+          var err0 = window.__SAIDI_SAVE_ERR_592 || {};
+          var msg0 = String(err0.message || err0.code || err0 || '');
+          if (msg0.indexOf('stale-device') >= 0) { stats.blockedStale = (stats.blockedStale||0) + 1; return; }
+        } catch(e){}
+        var force = !!window.__SAIDI_FORCE_WRITE_592;
+        var minGap = force ? 5000 : 20000;
+        var now = Date.now(), since = now - last;
+        if (since >= minGap) { last = now; stats.sent++; stats.lastAt = now; return _sn.apply(this, arguments); }
+        stats.coalesced++;
+        if (!timer) {
+          timer = setTimeout(function(){
+            timer = null;
+            try { if (document.hidden) { stats.skippedHidden++; return; } } catch(e){}
+            last = Date.now(); stats.sent++; stats.lastAt = last;
+            try { _sn(); } catch(e){}
+          }, minGap - since);
+        }
+        return undefined;
+      };
       w.__b128 = true;
       window.__saidi591SaveNow = w;
+    }
+  } catch(e){}
+
+  /* SAIDI-B615N: حارس كتابة على مستوى Firestore */
+  try {
+    if (!window.__SAIDI_WGUARD615) {
+      window.__SAIDI_WGUARD615 = { skippedSame:0, skippedGap:0, skippedHidden:0, sent:0, byPath:{} };
+      var G = window.__SAIDI_WGUARD615;
+      var P = null;
+      try { P = firebase.firestore.DocumentReference.prototype; } catch(e){}
+      if (P && !P.__wg615) {
+        P.__wg615 = 1;
+        var os = P.set;
+        P.set = function(){
+          var path = String(this.path || '');
+          var isMirror = /^(public_profiles|coaches)\//.test(path);
+          var isSave = /^career_saves\//.test(path);
+          if (isMirror || isSave) {
+            try { if (document.hidden) { G.skippedHidden++; return Promise.resolve(); } } catch(e){}
+            var body = arguments[0] || {};
+            var sig = '';
+            try {
+              var copy = {};
+              Object.keys(body).forEach(function(k){ if (k !== 'savedAtMs' && k !== 'serverTs' && k !== 'deviceId' && k !== 'updatedAt') copy[k] = body[k]; });
+              sig = path + '|' + JSON.stringify(copy);
+            } catch(e){ sig = path + '|' + Date.now(); }
+            var rec = G.byPath[path] || (G.byPath[path] = { sig: '', at: 0 });
+            var gap = isMirror ? 60000 : 20000;
+            var now = Date.now();
+            if (sig === rec.sig) { G.skippedSame++; return Promise.resolve(); }
+            if (now - rec.at < gap) { G.skippedGap++; return Promise.resolve(); }
+            rec.sig = sig; rec.at = now; G.sent++;
+          }
+          return os.apply(this, arguments);
+        };
+      }
+      try {
+        var T = firebase.firestore.Transaction.prototype;
+        if (T && !T.__wg615) {
+          T.__wg615 = 1;
+          var ts = T.set;
+          T.set = function(ref, data, opt){
+            try {
+              var path = String((ref && ref.path) || '');
+              if (/^career_saves\//.test(path)) {
+                try { if (document.hidden) { G.skippedHidden++; return this; } } catch(e){}
+                var copy = {};
+                Object.keys(data || {}).forEach(function(k){ if (k !== 'savedAtMs' && k !== 'serverTs' && k !== 'deviceId' && k !== 'updatedAt') copy[k] = data[k]; });
+                var sig = path + '|tx|' + JSON.stringify(copy);
+                var rec = G.byPath[path + '|tx'] || (G.byPath[path + '|tx'] = { sig: '', at: 0 });
+                var now = Date.now();
+                if (sig === rec.sig) { G.skippedSame++; return this; }
+                if (now - rec.at < 20000) { G.skippedGap++; return this; }
+                rec.sig = sig; rec.at = now; G.sent++;
+              }
+            } catch(e){}
+            return ts.apply(this, arguments);
+          };
+        }
+      } catch(e){}
+    }
+  } catch(e){}
+
+  /* SAIDI-B615K: مساحة تحت المحتوى عشان زر الماتش مايبقاش تحت شريط التنقل */
+  try {
+    if (!document.getElementById('saidi-b615k-css')) {
+      var st2 = document.createElement('style');
+      st2.id = 'saidi-b615k-css';
+      st2.textContent = '@media (max-width:900px){.sm-main,main{padding-bottom:104px !important}} .sa-bn-center{z-index:40}';
+      (document.head || document.documentElement).appendChild(st2);
     }
   } catch(e){}
 
