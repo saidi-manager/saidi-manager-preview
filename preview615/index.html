@@ -4448,13 +4448,17 @@ html:has(#dd-banner) body.dd-shift #sa-bnav{padding-top:calc(var(--header-h,109p
 
     function isForeignDeal(x) {
       try {
-        var cat = String(x.category || '');
-        if (cat.indexOf('سوق الانتقالات') < 0) return false;
+        /* SAIDI-MAILARCH2-615: بريد نادي تاني أو صفقة مش بتاعته = أرشيف، إلا لو فيها اسم ناديه أو عرض وارد */
         if (isOffer(x)) return false;
         var my = String(window.__saidiMyClubName || '').trim();
         if (!my) return false;
+        var cat = String(x.category || '').trim();
+        if (!cat) return false;
         var hay = String(x.title || '') + ' ' + String(x.body || '');
-        return hay.indexOf(my) < 0;
+        var mentionsMe = hay.indexOf(my) > -1;
+        if (cat.indexOf('سوق الانتقالات') > -1) return !mentionsMe;
+        if (/(نادي|مركز شباب|فريق|اتحاد)/.test(cat) && cat.indexOf(my) < 0) return !mentionsMe;
+        return false;
       } catch (e) { return false; }
     }
     function visible() {
@@ -22909,8 +22913,9 @@ html body .sa-live-layer:has(.sa-tactics-overlay){z-index:100000!important}
 <!-- SAIDI-MORALE-FIX-614 -->
 <!-- SAIDI-MAILARCH-615-BOOT -->
 <script id="saidi-myclub-boot-615">
-(function(){function set(){try{if(window.__saidiMyClubName)return;var raw=localStorage.getItem('saidi_career_v1');if(!raw)return;var o=JSON.parse(raw);var n='';if(o){n=(o.club&&o.club.name)||o.clubName||(o.career&&o.career.club&&o.career.club.name)||(o.myClub&&o.myClub.name)||'';}if(n)window.__saidiMyClubName=String(n).trim();}catch(e){}}set();document.addEventListener('DOMContentLoaded',set);setInterval(set,3000);})();
+(function(){function set(){try{if(window.__saidiMyClubName)return;var n='';try{var c=JSON.parse(localStorage.getItem('saidi_club_data_v13')||'null');if(c){n=c.name||c.clubName||'';}}catch(e){}if(!n){try{var o=JSON.parse(localStorage.getItem('saidi_career_v1')||'null');if(o){n=(o.club&&o.club.name)||o.clubName||(o.myClub&&o.myClub.name)||'';}}catch(e){}}if(n)window.__saidiMyClubName=String(n).trim();}catch(e){}}set();document.addEventListener('DOMContentLoaded',set);setInterval(set,3000);})();
 </script>
+<!-- SAIDI-MAILARCH2-615 -->
 </body>
 <script>/* SA-UI-GUARD-CL2-CL3 */
 (function(){
