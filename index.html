@@ -30283,3 +30283,167 @@ window.__SAIDI_PM_PLAYERS={"جابر الصعيدي": "data:image/jpeg;base64,/9
 })();
 </script>
 
+
+<script id="saidi-hf615q">
+/* ===== SAIDI-HF615Q — مستمعين حسب الشاشة + توقف عند نفاد الحصة =====
+   الحصة خلصت على اللايف (429). السبب الأكبر: ٢٩ مستمع onSnapshot على ٢٠ مجموعة
+   بيتفتحوا كلهم مع فتح اللعبة، و٥ حلقات إعادة محاولة كل ٢٠ ثانية.
+   هنا:
+   ١) كل مجموعة ليها شاشة. المستمع بيتفتح لما الشاشة دي تتفتح بس، وبيتقفل لما تسيبها.
+      اللي مش متفتح = صفر مستمعين. (career_saves مستثنى — ده حفظ اللاعب نفسه.)
+   ٢) أي خطأ resource-exhausted / 429 بيوقف إعادة المحاولة التلقائية، وبيتعمل محاولة
+      واحدة عند أول تفاعل من اللاعب بس.
+   ٣) صفر لمس لأي بيانات أو منطق لعب. */
+(function () {
+  if (window.__SAIDI_HF615Q) return;
+  window.__SAIDI_HF615Q = 'v1';
+  var LOG = { subs: 0, deferred: 0, live: 0, attached: 0, released: 0, quotaStops: 0, byScreen: {}, events: [] };
+  window.__SAIDI_LISTENERS615 = LOG;
+
+  /* مجموعة -> شاشة. اللي مش هنا بيفضل زي ما هو (زي career_saves) */
+  var SCREEN_OF = {
+    'saidi_news': 'diwan', 'dd_news': 'diwan', 'marketing_ads': 'diwan', 'admin_config': 'diwan',
+    'market_players': 'market', 'transfers_history': 'market',
+    'tournaments': 'comps', 'leagues_hierarchy': 'comps', 'tournament_enrollments': 'comps', 'cup_tournaments': 'comps',
+    'public_profiles': 'clubs', 'coaches': 'clubs', 'invites': 'clubs', 'guest_stats': 'clubs',
+    'mailboxes': 'mail', 'messages': 'mail',
+    'gift_codes': 'store', 'daily_claims': 'store', 'marketing_stats': 'store', 'funnel_stats': 'store'
+  };
+  var LABELS = [
+    ['diwan', ['ديوان', 'الديوان', 'أخبار', 'الاخبار']],
+    ['market', ['سوق', 'المزايدات', 'قهوة المزايدات', 'انتقالات']],
+    ['comps', ['مسابقات', 'المسابقات', 'الدوري', 'الترتيب', 'الكأس', 'البطولة']],
+    ['clubs', ['نوادي', 'النوادي', 'مدربين', 'المدربين']],
+    ['mail', ['رسايل', 'الرسائل', 'البريد', 'الوارد']],
+    ['store', ['متجر', 'المتجر', 'الجوائز', 'الأكواد', 'الكود']]
+  ];
+  var active = 'diwan';                 /* الشاشة الافتراضية */
+  var pending = {};                     /* screen -> [{key, attach}] */
+  var liveByKey = {};                   /* key -> unsubscribe */
+
+  function screenFor(path) {
+    var p = String(path || '');
+    var seg = p.split('/')[0];
+    return SCREEN_OF[seg] || null;
+  }
+  function detachKey(key) {
+    try { if (liveByKey[key]) { liveByKey[key](); delete liveByKey[key]; LOG.released++; } } catch (e) {}
+  }
+  function attachScreen(scr) {
+    var list = pending[scr] || [];
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (liveByKey[it.key]) continue;
+      try {
+        var un = it.attach();
+        if (typeof un === 'function') { liveByKey[it.key] = un; LOG.attached++; LOG.live = Object.keys(liveByKey).length; }
+      } catch (e) {}
+    }
+  }
+  function setScreen(scr) {
+    if (!scr || scr === active) return;
+    var old = active; active = scr;
+    /* اقفل مستمعين الشاشة القديمة */
+    for (var k in liveByKey) { if (k.indexOf(old + '|') === 0) detachKey(k); }
+    attachScreen(scr);
+    LOG.byScreen[scr] = (LOG.byScreen[scr] || 0) + 1;
+    if (LOG.events.length < 60) LOG.events.push({ at: Date.now(), to: scr, live: Object.keys(liveByKey).length });
+  }
+  window.__saidiSetScreen615 = setScreen;
+
+  function guessScreenFromText(txt) {
+    var t = String(txt || '');
+    for (var i = 0; i < LABELS.length; i++) {
+      var g = LABELS[i];
+      for (var j = 0; j < g[1].length; j++) if (t.indexOf(g[1][j]) >= 0) return g[0];
+    }
+    return null;
+  }
+  try {
+    document.addEventListener('click', function (ev) {
+      try {
+        var el = ev.target;
+        var t = (el && el.innerText) || '';
+        if (!t && el && el.closest) { var b = el.closest('button,[role=button],a'); t = b ? (b.innerText || '') : ''; }
+        var scr = guessScreenFromText(t);
+        if (scr) setScreen(scr);
+      } catch (e) {}
+    }, true);
+  } catch (e) {}
+
+  /* توقّف عند نفاد الحصة */
+  var quotaStop = false;
+  window.__SAIDI_QUOTA615 = function () { return quotaStop; };
+  function isQuota(err) {
+    try {
+      var c = String((err && (err.code || err.message)) || err || '');
+      return c.indexOf('resource-exhausted') >= 0 || c.indexOf('429') >= 0 || c.indexOf('quota') >= 0;
+    } catch (e) { return false; }
+  }
+  window.__saidiNoteQuota615 = function (err) {
+    if (!isQuota(err)) return false;
+    quotaStop = true; LOG.quotaStops++;
+    LOG.lastQuota = { at: Date.now(), err: String((err && (err.code || err.message)) || err).slice(0, 80) };
+    return true;
+  };
+  try {
+    document.addEventListener('pointerdown', function () { quotaStop = false; }, { once: false, capture: true });
+  } catch (e) {}
+
+  function hook() {
+    try {
+      var F = window.firebase && window.firebase.firestore;
+      if (!F) return false;
+  /* المحاولة التلقائية تتوقف لما الحصة تخلص: بنلف دالة القراءة بتاعة البانر */
+  var bootCur = window.__saidiBootRead594;
+  function wrapBoot(fn) {
+    if (typeof fn !== 'function' || fn.__q615b) return fn;
+    var w = function () {
+      if (quotaStop) { LOG.quotaSkipped = (LOG.quotaSkipped || 0) + 1; return; }
+      return fn.apply(this, arguments);
+    };
+    w.__q615b = 1;
+    return w;
+  }
+  bootCur = wrapBoot(bootCur);
+  try {
+    Object.defineProperty(window, '__saidiBootRead594', {
+      configurable: true, enumerable: true,
+      get: function () { return bootCur; },
+      set: function (v) { bootCur = wrapBoot(v); }
+    });
+  } catch (e) { try { window.__saidiBootRead594 = bootCur; } catch (e2) {} }
+
+  setInterval(function () {
+    try {
+      if (quotaStop) return;
+      var e1 = window.__SAIDI_SAVE_ERR_592;
+      if (e1) window.__saidiNoteQuota615(e1);
+      var st = window.__saveStat || {};
+      if (String(st.cloudState || '') === 'error') window.__saidiNoteQuota615(st.lastError || st.err || '');
+    } catch (e) {}
+  }, 1200);
+
+      var Q = F.Query && F.Query.prototype;
+      if (!Q || !Q.onSnapshot || Q.__q615) return !!Q;
+      var orig = Q.onSnapshot;
+      Q.onSnapshot = function () {
+        var self = this, args = Array.prototype.slice.call(arguments);
+        var path = String((self && (self.path || (self._query && self._query.path && self._query.path.canonicalString && self._query.path.canonicalString()))) || '');
+        var scr = screenFor(path);
+        if (!scr) { LOG.subs++; return orig.apply(this, arguments); }
+        LOG.subs++; LOG.deferred++;
+        var key = scr + '|' + path + '|' + (LOG.subs);
+        var entry = { key: key, attach: function () { return orig.apply(self, args); } };
+        (pending[scr] || (pending[scr] = [])).push(entry);
+        if (scr === active) { attachScreen(scr); return liveByKey[key] || function () {}; }
+        return function () {};      /* مش الشاشة المفتوحة — مفيش مستمع */
+      };
+      Q.__q615 = 1;
+      return true;
+    } catch (e) { return false; }
+  }
+  if (!hook()) { var n = 0, iv = setInterval(function () { try { if (hook() || ++n > 600) clearInterval(iv); } catch (e) {} }, 120); }
+})();
+</script>
+
