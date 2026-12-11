@@ -18258,6 +18258,16 @@ body{padding-top:var(--header-h,109px)!important}
     if(!meta.sharedLeagueId)return false;
     var career=s.career||{};
     if(Number((career.seasonStats&&career.seasonStats.round)||0)>0)return false;
+    /* SAIDI-B128B: ممنوع نرجع لجدول محلي بأصفار فوق جدول مشترك فيه ماتشات ملعوبة */
+    try{
+      var __rbPrev=window.__SAIDI_SL_LASTGOOD615||null;
+      var __rbPlayed=__rbPrev?__rbPrev.reduce(function(a,x){return a+(Number(x&&x.played)||0);},0):0;
+      if(__rbPlayed>0){
+        window.__SAIDI_SL_HELD615=(window.__SAIDI_SL_HELD615||0)+1;
+        window.__SAIDI_SL_LASTERR615='rollback-blocked';
+        return false;
+      }
+    }catch(_rb0){}
     try{
       var b=window.__buildTierLeague,sch=window.__buildUserLeagueSchedule;
       if(typeof b!=="function"||typeof sch!=="function")return false;
