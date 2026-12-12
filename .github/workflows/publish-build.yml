@@ -1,0 +1,63 @@
+name: publish-build
+on:
+  workflow_dispatch:
+    inputs:
+      file_path:
+        description: Repository path to the HTML build
+        required: true
+        type: string
+      expected_md5:
+        description: Expected MD5 checksum
+        required: true
+        type: string
+      expected_size:
+        description: Expected file size in bytes
+        required: true
+        type: string
+      build_tag:
+        description: Build identifier
+        required: true
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and stage build
+        env:
+          FILE_PATH: ${{ inputs.file_path }}
+          EXPECTED_MD5: ${{ inputs.expected_md5 }}
+          EXPECTED_SIZE: ${{ inputs.expected_size }}
+          BUILD_TAG: ${{ inputs.build_tag }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "$FILE_PATH" ]; then echo "Build file missing: $FILE_PATH" >&2; exit 1; fi
+          actual_size=$(stat -c%s -- "$FILE_PATH")
+          actual_md5=$(md5sum -- "$FILE_PATH" | cut -d' ' -f1)
+          if [ "$actual_size" != "$EXPECTED_SIZE" ]; then echo "Size mismatch: expected $EXPECTED_SIZE, got $actual_size" >&2; exit 1; fi
+          if [ "$actual_md5" != "$EXPECTED_MD5" ]; then echo "MD5 mismatch: expected $EXPECTED_MD5, got $actual_md5" >&2; exit 1; fi
+          mkdir -p site
+          cp -- "$FILE_PATH" site/index.html
+          if [ -d assets ]; then cp -a assets site/assets; fi
+          echo "Build tag: $BUILD_TAG"
+          echo "File path: $FILE_PATH"
+          echo "Final path: site/index.html"
+          echo "Size: $actual_size"
+          echo "MD5: $actual_md5"
+          echo "Assets copied: $([ -d site/assets ] && echo yes || echo no)"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
