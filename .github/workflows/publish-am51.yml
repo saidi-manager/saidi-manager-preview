@@ -1,0 +1,76 @@
+name: publish-am51
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: repair then patch then verify
+        run: |
+          set -euo pipefail
+          python3 - <<'PY2'
+          import base64, hashlib, lzma, os, shutil
+          SRC = 'hotfix616AM45-91027657.html'
+          P1 = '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'
+          P2 = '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'
+          EXPECT_MD5 = '83a356c4d1962b13e6ee1b7538364963'
+          EXPECT_SIZE = 4326869
+          data = bytearray(open(SRC, 'rb').read())
+          raw = base64.b64decode(P1)
+          offs = []
+          prev = -1
+          val = 0
+          shift = 0
+          for byte in raw:
+              val |= (byte & 0x7f) << shift
+              if byte & 0x80:
+                  shift += 7
+              else:
+                  prev = prev + val
+                  offs.append(prev)
+                  val = 0
+                  shift = 0
+          for off in reversed(offs):
+              del data[off]
+          data += b'\n'
+          clean = bytes(data)
+          print('repaired', len(clean), hashlib.md5(clean).hexdigest(), 'deleted', len(offs))
+          assert hashlib.md5(clean).hexdigest() == '2cada7c1a529e92efadfe041891219bf', 'REPAIR FAILED'
+          open('/tmp/clean45.html', 'wb').write(clean)
+          open('/tmp/p51.diff', 'wb').write(lzma.decompress(base64.b64decode(P2)))
+          PY2
+          patch -s -p0 /tmp/clean45.html < /tmp/p51.diff
+          python3 - <<'PY3'
+          import hashlib, os, shutil
+          EXPECT_MD5 = '83a356c4d1962b13e6ee1b7538364963'
+          EXPECT_SIZE = 4326869
+          out = open('/tmp/clean45.html', 'rb').read()
+          md5 = hashlib.md5(out).hexdigest()
+          print('size', len(out), 'md5', md5)
+          assert len(out) == EXPECT_SIZE, 'SIZE MISMATCH'
+          assert md5 == EXPECT_MD5, 'MD5 MISMATCH'
+          os.makedirs('site', exist_ok=True)
+          for d in ('assets', 'audio'):
+              if os.path.isdir(d):
+                  shutil.copytree(d, os.path.join('site', d), dirs_exist_ok=True)
+          for f in ('state.html', 'manifest.json', 'version.json', 'sw.js', 'app-192.png', 'app-512.png', 'favicon.ico'):
+              if os.path.isfile(f):
+                  shutil.copy(f, os.path.join('site', f))
+          open('site/index.html', 'wb').write(out)
+          print('staged', os.path.getsize('site/index.html'))
+          PY3
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
