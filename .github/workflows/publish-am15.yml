@@ -1,0 +1,36 @@
+name: publish-616am15
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage and verify 616AM15
+        run: |
+          set -euo pipefail
+          mkdir -p site
+          if [ -d assets ]; then cp -a assets site/assets; fi
+          if [ -d audio ]; then cp -a audio site/audio; fi
+          for f in state.html manifest.json saidi-audio-comm.js saidi-audio-elder.js saidi-name-tts.js saidi-sw-hook.js sw.js version.json app-192.png app-512.png app-maskable-192.png app-maskable-512.png apple-touch-icon.png favicon.ico favicon-16.png favicon-32.png favicon-48.png; do [ -f "$f" ] && cp "$f" site/ || true; done
+          cp hotfix616AM15.html site/index.html
+          test "$(stat -c%s site/index.html)" -eq 4062942
+          test "$(md5sum site/index.html | cut -d' ' -f1)" = "24eebb6252d5a71f37a03ebddc060785"
+          test "$(sha256sum site/index.html | cut -d' ' -f1)" = "1fbd0228b92d61dd349c14a54da190eeff907b778641900ecf734909dfbc6bb5"
+          test "$(python3 -c "import json; print(json.load(open('site/version.json'))['build'])")" = "616"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
