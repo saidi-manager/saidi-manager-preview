@@ -43,13 +43,15 @@ jobs:
           set -euo pipefail
           if [ ! -f "$FILE_PATH" ]; then echo "Build file missing: $FILE_PATH" >&2; exit 1; fi
           actual_size=$(stat -c%s -- "$FILE_PATH")
-          actual_md5=$(md5sum -- "$FILE_PATH" | cut -d' ' -f1)
+          actual_md5=$(md5sum -- "$FILE_PATH" | cut -d" " -f1)
           if [ "$actual_size" != "$EXPECTED_SIZE" ]; then echo "Size mismatch: expected $EXPECTED_SIZE, got $actual_size" >&2; exit 1; fi
           if [ "$actual_md5" != "$EXPECTED_MD5" ]; then echo "MD5 mismatch: expected $EXPECTED_MD5, got $actual_md5" >&2; exit 1; fi
           mkdir -p site
           cp -- "$FILE_PATH" site/index.html
-          if [ -d assets ]; then cp -a assets site/assets; fi
-          for f in saidi-sw-hook.js manifest.json version.json sw.js app-192.png app-512.png app-maskable-192.png app-maskable-512.png apple-touch-icon.png favicon.ico favicon-16.png favicon-32.png favicon-48.png; do
+          for d in assets audio data; do
+            if [ -d "$d" ]; then cp -a "$d" site/; fi
+          done
+          for f in saidi-sw-hook.js saidi-audio-comm.js saidi-name-tts.js saidi-card.png saidi-postmatch.png manifest.json version.json version.js sw.js app-192.png app-512.png app-maskable-192.png app-maskable-512.png apple-touch-icon.png favicon.ico favicon-16.png favicon-32.png favicon-48.png; do
             if [ -f "$f" ]; then cp -- "$f" site/; fi
           done
           echo "Build tag: $BUILD_TAG"
