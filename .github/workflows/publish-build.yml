@@ -49,6 +49,9 @@ jobs:
           mkdir -p site
           cp -- "$FILE_PATH" site/index.html
           if [ -d assets ]; then cp -a assets site/assets; fi
+          for f in saidi-sw-hook.js manifest.json version.json sw.js app-192.png app-512.png app-maskable-192.png app-maskable-512.png apple-touch-icon.png favicon.ico favicon-16.png favicon-32.png favicon-48.png; do
+            if [ -f "$f" ]; then cp -- "$f" site/; fi
+          done
           echo "Build tag: $BUILD_TAG"
           echo "File path: $FILE_PATH"
           echo "Final path: site/index.html"
