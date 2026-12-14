@@ -1,0 +1,96 @@
+name: preview-from-release-asset-split
+on:
+  workflow_dispatch:
+    inputs:
+      release_asset_url:
+        description: Direct GitHub release asset URL from this preview repository
+        required: true
+        type: string
+      expected_size:
+        description: Expected HTML file size in bytes
+        required: true
+        type: string
+      expected_md5:
+        description: Expected MD5 checksum
+        required: true
+        type: string
+      build_number:
+        description: Build number embedded in the HTML
+        required: true
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify release asset
+        env:
+          ASSET_URL: ${{ inputs.release_asset_url }}
+          EXPECTED_SIZE: ${{ inputs.expected_size }}
+          EXPECTED_MD5: ${{ inputs.expected_md5 }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, sys
+          url = os.environ['ASSET_URL']
+          if not re.fullmatch(r'https://github\.com/saidi-manager/saidi-manager-preview/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.html', url):
+              sys.exit('Rejected: asset URL must be a direct HTML release asset from this preview repository')
+          if not re.fullmatch(r'[0-9]+', os.environ['EXPECTED_SIZE']):
+              sys.exit('Rejected: expected_size must be decimal bytes')
+          if not re.fullmatch(r'[0-9a-fA-F]{32}', os.environ['EXPECTED_MD5']):
+              sys.exit('Rejected: expected_md5 must be 32 hexadecimal characters')
+          if not re.fullmatch(r'[0-9]+', os.environ['BUILD_NUMBER']):
+              sys.exit('Rejected: build_number must be decimal digits')
+          PY
+          curl --fail --location --silent --show-error --retry 2 --output downloaded-build.html "$ASSET_URL"
+          python3 - <<'PY'
+          import hashlib, os, re, sys
+          path = 'downloaded-build.html'
+          size = os.path.getsize(path)
+          digest = hashlib.md5(open(path, 'rb').read()).hexdigest()
+          expected_size = int(os.environ['EXPECTED_SIZE'])
+          expected_md5 = os.environ['EXPECTED_MD5'].lower()
+          build_number = os.environ['BUILD_NUMBER']
+          if size != expected_size:
+              sys.exit(f'Size mismatch: expected {expected_size}, got {size}')
+          if digest != expected_md5:
+              sys.exit(f'MD5 mismatch: expected {expected_md5}, got {digest}')
+          html = open(path, encoding='utf-8', errors='replace').read()
+          if not re.search(r'SAIDI_BUILD\s*=\s*' + re.escape(build_number) + r'(?![0-9])', html):
+              sys.exit(f'Build number {build_number} not found in HTML')
+          print(f'Build number: {build_number}')
+          print(f'Size: {size}')
+          print(f'MD5: {digest}')
+          PY
+          mkdir -p site
+          cp downloaded-build.html site/index.html
+          for d in assets audio data; do
+            if [ -d "$d" ]; then cp -a "$d" site/; fi
+          done
+          for f in saidi-sw-hook.js saidi-audio-comm.js saidi-name-tts.js saidi-card.png saidi-postmatch.png manifest.json version.json version.js sw.js app-192.png app-512.png app-maskable-192.png app-maskable-512.png apple-touch-icon.png favicon.ico favicon-16.png favicon-32.png favicon-48.png; do
+            if [ -f "$f" ]; then cp "$f" site/; fi
+          done
+          echo Final-path-site-index-html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Wait for Pages artifact listing
+        run: sleep 10
+      - id: deploy
+        uses: actions/deploy-pages@v4
