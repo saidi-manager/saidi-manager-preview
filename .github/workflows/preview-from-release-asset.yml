@@ -82,6 +82,112 @@ jobs:
             if [ -f $f ]; then cp $f site/; fi
           done
           echo Final-path-site-index-html
+      - name: Check inline script syntax
+        run: |
+          set -euo pipefail
+          cat > /tmp/check-inline-scripts.js <<'NODE'
+          'use strict';
+          // Pre-publish guard: every inline <script> in the built HTML must parse.
+          // Compiles each block with V8 (vm.Script) but never runs it. No network, no
+          // dependency on the script's name, size or byte offset.
+
+          const fs = require('fs');
+          const vm = require('vm');
+
+          const file = process.argv[2] || 'downloaded-build.html';
+
+          let html;
+          try {
+            html = fs.readFileSync(file, 'utf8');
+          } catch (e) {
+            console.error(`FAIL: cannot read ${file}: ${e.message}`);
+            process.exit(1);
+          }
+
+          const lineStarts = [0];
+          for (let i = 0; i < html.length; i++) if (html.charCodeAt(i) === 10) lineStarts.push(i + 1);
+          function lineOf(offset) {
+            let lo = 0;
+            let hi = lineStarts.length - 1;
+            while (lo < hi) {
+              const mid = (lo + hi + 1) >> 1;
+              if (lineStarts[mid] <= offset) lo = mid;
+              else hi = mid - 1;
+            }
+            return lo + 1;
+          }
+
+          const MARKER = /<!--|<script/gi;
+          const CLOSE_TAG = /<\/script\s*>/gi;
+          let pos = 0;
+          let index = 0;
+          let checked = 0;
+          let failed = 0;
+
+          for (;;) {
+            MARKER.lastIndex = pos;
+            const m = MARKER.exec(html);
+            if (!m) break;
+
+            // Skip HTML comments: a commented-out <script> is not part of the page.
+            if (m[0] === '<!--') {
+              const end = html.indexOf('-->', m.index + 4);
+              pos = end === -1 ? html.length : end + 3;
+              continue;
+            }
+
+            const afterName = html.charAt(m.index + 7);
+            if (afterName && !/[\s>\/]/.test(afterName)) {
+              pos = m.index + 7;
+              continue;
+            }
+
+            const gt = html.indexOf('>', m.index + 7);
+            if (gt === -1) break;
+            const attrs = html.slice(m.index + 7, gt);
+            CLOSE_TAG.lastIndex = gt + 1;
+            const close = CLOSE_TAG.exec(html);
+            const codeStart = gt + 1;
+            const code = html.slice(codeStart, close ? close.index : html.length);
+            pos = close ? CLOSE_TAG.lastIndex : html.length;
+            index++;
+
+            if (/\bsrc\s*=/i.test(attrs)) continue;
+
+            const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
+            const type = typeMatch ? typeMatch[1].toLowerCase() : '';
+            if (type === 'module') {
+              console.error(`note: skipping inline module script #${index} at line ${lineOf(codeStart)} (not checked)`);
+              continue;
+            }
+            if (type && !/^(text\/javascript|application\/javascript|text\/ecmascript|application\/ecmascript)$/.test(type)) continue;
+            if (!code.trim()) continue;
+
+            checked++;
+            try {
+              new vm.Script(code, { filename: file, displayErrors: true });
+            } catch (e) {
+              failed++;
+              const startLine = lineOf(codeStart);
+              const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const at = (e.stack || '').match(new RegExp(escaped + ':(\\d+)'));
+              const htmlLine = at ? startLine + Number(at[1]) - 1 : startLine;
+              console.error(`FAIL: ${file} inline <script> #${index} (starts at line ${startLine}) does not parse.`);
+              console.error(`  ${e.name}: ${e.message}`);
+              console.error(`  at ${file} line ${htmlLine} (inline script line ${at ? at[1] : '?'})`);
+            }
+          }
+
+          if (checked === 0) {
+            console.error(`FAIL: no inline <script> blocks found in ${file}`);
+            process.exit(1);
+          }
+          if (failed) {
+            console.error(`FAIL: ${failed} of ${checked} inline scripts in ${file} do not parse.`);
+            process.exit(1);
+          }
+          NODE
+          node /tmp/check-inline-scripts.js downloaded-build.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
