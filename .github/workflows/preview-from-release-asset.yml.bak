@@ -1,0 +1,196 @@
+name: preview-from-release-asset
+on:
+  workflow_dispatch:
+    inputs:
+      release_asset_url:
+        description: Direct GitHub release asset URL from this preview repository
+        required: true
+        type: string
+      expected_size:
+        description: Expected HTML file size in bytes
+        required: true
+        type: string
+      expected_md5:
+        description: Expected MD5 checksum
+        required: true
+        type: string
+      build_number:
+        description: Build number embedded in the HTML
+        required: true
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify release asset
+        env:
+          ASSET_URL: ${{ inputs.release_asset_url }}
+          EXPECTED_SIZE: ${{ inputs.expected_size }}
+          EXPECTED_MD5: ${{ inputs.expected_md5 }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, sys
+          url = os.environ['ASSET_URL']
+          if not re.fullmatch(r'https://github\.com/saidi-manager/saidi-manager-preview/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.html', url):
+              sys.exit('Rejected: asset URL must be a direct HTML release asset from this preview repository')
+          if not re.fullmatch(r'[0-9]+', os.environ['EXPECTED_SIZE']):
+              sys.exit('Rejected: expected_size must be decimal bytes')
+          if not re.fullmatch(r'[0-9a-fA-F]{32}', os.environ['EXPECTED_MD5']):
+              sys.exit('Rejected: expected_md5 must be 32 hexadecimal characters')
+          if not re.fullmatch(r'[0-9]+', os.environ['BUILD_NUMBER']):
+              sys.exit('Rejected: build_number must be decimal digits')
+          PY
+          curl --fail --location --silent --show-error --retry 2 --output downloaded-build.html $ASSET_URL
+          python3 - <<'PY'
+          import hashlib, os, re, sys
+          path = 'downloaded-build.html'
+          size = os.path.getsize(path)
+          digest = hashlib.md5(open(path, 'rb').read()).hexdigest()
+          expected_size = int(os.environ['EXPECTED_SIZE'])
+          expected_md5 = os.environ['EXPECTED_MD5'].lower()
+          build_number = os.environ['BUILD_NUMBER']
+          if size != expected_size:
+              sys.exit(f'Size mismatch: expected {expected_size}, got {size}')
+          if digest != expected_md5:
+              sys.exit(f'MD5 mismatch: expected {expected_md5}, got {digest}')
+          html = open(path, encoding='utf-8', errors='replace').read()
+          if not re.search(r'SAIDI_BUILD\s*=\s*' + re.escape(build_number) + r'(?![0-9])', html):
+              sys.exit(f'Build number {build_number} not found in HTML')
+          print(f'Build number: {build_number}')
+          print(f'Size: {size}')
+          print(f'MD5: {digest}')
+          PY
+          mkdir -p site
+          cp downloaded-build.html site/index.html
+          for d in assets audio data; do
+            if [ -d $d ]; then cp -a $d site/; fi
+          done
+          for f in saidi-sw-hook.js saidi-audio-comm.js saidi-name-tts.js saidi-card.png saidi-postmatch.png manifest.json version.json version.js sw.js app-192.png app-512.png app-maskable-192.png app-maskable-512.png apple-touch-icon.png favicon.ico favicon-16.png favicon-32.png favicon-48.png; do
+            if [ -f $f ]; then cp $f site/; fi
+          done
+          echo Final-path-site-index-html
+      - name: Check inline script syntax
+        run: |
+          set -euo pipefail
+          cat > /tmp/check-inline-scripts.js <<'NODE'
+          'use strict';
+          // Pre-publish guard: every inline <script> in the built HTML must parse.
+          // Compiles each block with V8 (vm.Script) but never runs it. No network, no
+          // dependency on the script's name, size or byte offset.
+
+          const fs = require('fs');
+          const vm = require('vm');
+
+          const file = process.argv[2] || 'downloaded-build.html';
+
+          let html;
+          try {
+            html = fs.readFileSync(file, 'utf8');
+          } catch (e) {
+            console.error(`FAIL: cannot read ${file}: ${e.message}`);
+            process.exit(1);
+          }
+
+          const lineStarts = [0];
+          for (let i = 0; i < html.length; i++) if (html.charCodeAt(i) === 10) lineStarts.push(i + 1);
+          function lineOf(offset) {
+            let lo = 0;
+            let hi = lineStarts.length - 1;
+            while (lo < hi) {
+              const mid = (lo + hi + 1) >> 1;
+              if (lineStarts[mid] <= offset) lo = mid;
+              else hi = mid - 1;
+            }
+            return lo + 1;
+          }
+
+          const MARKER = /<!--|<script/gi;
+          const CLOSE_TAG = /<\/script\s*>/gi;
+          let pos = 0;
+          let index = 0;
+          let checked = 0;
+          let failed = 0;
+
+          for (;;) {
+            MARKER.lastIndex = pos;
+            const m = MARKER.exec(html);
+            if (!m) break;
+
+            // Skip HTML comments: a commented-out <script> is not part of the page.
+            if (m[0] === '<!--') {
+              const end = html.indexOf('-->', m.index + 4);
+              pos = end === -1 ? html.length : end + 3;
+              continue;
+            }
+
+            const afterName = html.charAt(m.index + 7);
+            if (afterName && !/[\s>\/]/.test(afterName)) {
+              pos = m.index + 7;
+              continue;
+            }
+
+            const gt = html.indexOf('>', m.index + 7);
+            if (gt === -1) break;
+            const attrs = html.slice(m.index + 7, gt);
+            CLOSE_TAG.lastIndex = gt + 1;
+            const close = CLOSE_TAG.exec(html);
+            const codeStart = gt + 1;
+            const code = html.slice(codeStart, close ? close.index : html.length);
+            pos = close ? CLOSE_TAG.lastIndex : html.length;
+            index++;
+
+            if (/\bsrc\s*=/i.test(attrs)) continue;
+
+            const typeMatch = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i);
+            const type = typeMatch ? typeMatch[1].toLowerCase() : '';
+            if (type === 'module') {
+              console.error(`note: skipping inline module script #${index} at line ${lineOf(codeStart)} (not checked)`);
+              continue;
+            }
+            if (type && !/^(text\/javascript|application\/javascript|text\/ecmascript|application\/ecmascript)$/.test(type)) continue;
+            if (!code.trim()) continue;
+
+            checked++;
+            try {
+              new vm.Script(code, { filename: file, displayErrors: true });
+            } catch (e) {
+              failed++;
+              const startLine = lineOf(codeStart);
+              const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const at = (e.stack || '').match(new RegExp(escaped + ':(\\d+)'));
+              const htmlLine = at ? startLine + Number(at[1]) - 1 : startLine;
+              console.error(`FAIL: ${file} inline <script> #${index} (starts at line ${startLine}) does not parse.`);
+              console.error(`  ${e.name}: ${e.message}`);
+              console.error(`  at ${file} line ${htmlLine} (inline script line ${at ? at[1] : '?'})`);
+            }
+          }
+
+          if (checked === 0) {
+            console.error(`FAIL: no inline <script> blocks found in ${file}`);
+            process.exit(1);
+          }
+          if (failed) {
+            console.error(`FAIL: ${failed} of ${checked} inline scripts in ${file} do not parse.`);
+            process.exit(1);
+          }
+          NODE
+          node /tmp/check-inline-scripts.js downloaded-build.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
