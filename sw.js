@@ -1,14 +1,9 @@
-/* Saidi Manager preview service worker — build-versioned cache.
-   Version key = ETag (or Last-Modified) of ./index.html, fetched with HEAD (a few hundred bytes).
-   No silent stale shell: when the cached shell is served because the network failed,
-   the page is told SAIDI_SW_STALE and shows a banner. */
+/* Saidi Manager preview service worker, build 616. */
 const CHANNEL = 'preview';
+const BUILD = 616;
+const CACHE = `saidi-shell-${CHANNEL}-${BUILD}`;
+const IMG_CACHE = `saidi-img-${CHANNEL}-${BUILD}`;
 const INDEX_KEY = './index.html';
-const VERSION_UNKNOWN = 'unversioned';
-let VERSION = VERSION_UNKNOWN;
-let CACHE = `saidi-shell-${CHANNEL}-${VERSION_UNKNOWN}`;
-let IMG_CACHE = `saidi-img-${CHANNEL}-${VERSION_UNKNOWN}`;
-
 const SHELL = ['./', './app-192.png', './app-512.png',
   './assets/react.production.min.js', './assets/react-dom.production.min.js',
   './assets/three.min.js', './assets/tailwind.js',
@@ -19,58 +14,8 @@ const SHELL = ['./', './app-192.png', './app-512.png',
 const IMG_RX = /\/(?:assets\/img|assets\/news|assets\/sponsors)\//i;
 const CODE_RX = /\.(?:m?js|css)$/i;
 
-function setVersion(v) {
-  VERSION = v || VERSION_UNKNOWN;
-  CACHE = `saidi-shell-${CHANNEL}-${VERSION}`;
-  IMG_CACHE = `saidi-img-${CHANNEL}-${VERSION}`;
-}
-
-/* Resolved once per SW lifetime, and re-resolved lazily if the SW was restarted
-   (module state resets when the browser stops the worker). */
-let versionP = null;
-function ensureVersion() {
-  if (versionP) return versionP;
-  versionP = (async () => {
-    const v = await resolveVersion();
-    setVersion(v || VERSION_UNKNOWN);
-    return VERSION;
-  })();
-  return versionP;
-}
-
-/* HEAD on index.html: ETag, else Last-Modified. null means "unknown — keep the old cache working". */
-async function resolveVersion() {
-  try {
-    const res = await fetch(INDEX_KEY + '?v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
-    if (!res || !res.ok) return null;
-    const raw = res.headers.get('ETag') || res.headers.get('Last-Modified');
-    if (!raw) return null;
-    const token = raw.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
-    return token || null;
-  } catch (_) {
-    return null;
-  }
-}
-
-async function tell(type, extra) {
-  try {
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windows) {
-      try { client.postMessage(Object.assign({ type: type, version: VERSION, cache: CACHE }, extra || {})); } catch (_) {}
-    }
-  } catch (_) {}
-}
-
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    const v = await resolveVersion();
-    if (!v) {
-      /* Metadata unavailable: do not build a new shell. Keep whatever cache is already working. */
-      setVersion(VERSION_UNKNOWN);
-      await self.skipWaiting();
-      return;
-    }
-    setVersion(v);
     const cache = await caches.open(CACHE);
     await Promise.all(SHELL.map((url) => cache.add(url).catch(() => undefined)));
     await self.skipWaiting();
@@ -79,22 +24,25 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    if (VERSION !== VERSION_UNKNOWN) {
-      const keys = await caches.keys();
-      const stale = keys.filter((key) =>
-        /^saidi-(?:shell|img)-preview-/.test(key) && key !== CACHE && key !== IMG_CACHE
-      );
-      await Promise.all(stale.map((key) => caches.delete(key)));
-    }
+    const keys = await caches.keys();
+    const oldPreviewCaches = keys.filter((key) =>
+      /^saidi-(?:shell|img)-preview-/.test(key) && key !== CACHE && key !== IMG_CACHE
+    );
+    await Promise.all(oldPreviewCaches.map((key) => caches.delete(key)));
     await self.clients.claim();
-    await tell('SAIDI_SW_UPDATED');
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      try { client.postMessage({ type: 'SAIDI_SW_UPDATED', cache: CACHE }); } catch (_) {}
+    }
   })());
 });
 
 self.addEventListener('message', (event) => {
   const data = event.data || {};
-  if (data.type === 'SAIDI_SKIP_WAITING' || data.type === 'SKIP_WAITING') { self.skipWaiting(); return; }
-  if (data.type === 'SAIDI_CHECK_UPDATE') { event.waitUntil(tell('SAIDI_SW_VERSION', {})); return; }
+  if (data.type === 'SAIDI_SKIP_WAITING' || data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
   if (data.type === 'SAIDI_RELOAD_NOW') {
     const client = event.source;
     if (client && typeof client.navigate === 'function') {
@@ -103,22 +51,7 @@ self.addEventListener('message', (event) => {
   }
 });
 
-/* Any shell cache we know about, newest first — used only when the network failed. */
-async function anyShell() {
-  try {
-    const keys = await caches.keys();
-    let shells = keys.filter((k) => /^saidi-shell-preview-/.test(k));
-    const versioned = shells.filter((k) => !/-unversioned$/.test(k));
-    if (versioned.length) shells = versioned;   /* never prefer the throwaway cache */
-    for (const k of shells) {
-      const hit = await caches.open(k).then((c) => c.match(INDEX_KEY));
-      if (hit) return hit;
-    }
-  } catch (_) {}
-  return null;
-}
-
-async function networkFirst(request, cacheName, cacheKey, isDocument) {
+async function networkFirst(request, cacheName, cacheKey) {
   try {
     const response = await fetch(request, { cache: 'no-store' });
     if (response && response.ok) {
@@ -127,23 +60,9 @@ async function networkFirst(request, cacheName, cacheKey, isDocument) {
     }
     return response;
   } catch (_) {
-    let cached = await caches.match(cacheKey || request);
-    if (!cached && isDocument) cached = await anyShell();
-    if (cached && isDocument) {
-      /* Serving a shell the network could not confirm: say so out loud. */
-      try { event_postStale(); } catch (_) {}
-    }
+    const cached = await caches.match(cacheKey || request);
     return cached || Response.error();
   }
-}
-
-/* kept outside so the catch above stays readable */
-let __staleOnce = 0;
-function event_postStale() {
-  const now = Date.now();
-  if (now - __staleOnce < 4000) return;
-  __staleOnce = now;
-  tell('SAIDI_SW_STALE');
 }
 
 self.addEventListener('fetch', (event) => {
@@ -155,27 +74,12 @@ self.addEventListener('fetch', (event) => {
   if (/version\.json$/i.test(url.pathname)) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith((async () => {
-      try { await ensureVersion(); } catch (_) {}
-      try {
-        const response = await fetch(request, { cache: 'no-store' });
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(INDEX_KEY, copy)).catch(() => {});
-        }
-        return response;
-      } catch (_) {
-        let cached = await caches.match(INDEX_KEY);
-        if (!cached) cached = await anyShell();
-        if (cached) event_postStale();
-        return cached || Response.error();
-      }
-    })());
+    event.respondWith(networkFirst(request, CACHE, INDEX_KEY));
     return;
   }
 
   if (request.destination === 'script' || request.destination === 'style' || CODE_RX.test(url.pathname)) {
-    event.respondWith((async () => { try { await ensureVersion(); } catch (_) {} return networkFirst(request, CACHE); })());
+    event.respondWith(networkFirst(request, CACHE));
     return;
   }
 
@@ -183,7 +87,6 @@ self.addEventListener('fetch', (event) => {
     const cached = await caches.match(request);
     if (cached) return cached;
     try {
-      await ensureVersion();
       const response = await fetch(request);
       if (response && response.ok && response.type === 'basic') {
         const cacheName = IMG_RX.test(url.pathname) ? IMG_CACHE : CACHE;
