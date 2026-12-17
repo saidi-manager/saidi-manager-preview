@@ -18,8 +18,10 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await Promise.all(SHELL.map((url) => cache.add(url).catch(() => undefined)));
-    /* AM329: مفيش skipWaiting هنا — الـSW الجديد يستنى لحد ما الصفحة تبعت SAIDI_SKIP_WAITING
-       وهي مش في ماتش. قبل كده كان بيفعّل نفسه فورًا ويبعت رسالة بتعمل reload للاعب. */
+    /* AM334: skipWaiting رجع هنا. الـreload القديم كان جاي من broadcast الـSAIDI_SW_UPDATED
+       اللي كان في activate (اتشال في AM329)، مش من skipWaiting نفسه — وclients.claim مش بيعمل reload.
+       الجديد بيتفعّل فورًا من غير أي رسالة ومن غير أي reload، والقديم بيقفل. */
+    try { await self.skipWaiting(); } catch (_) {}
   })());
 });
 
@@ -56,12 +58,7 @@ self.addEventListener('message', (event) => {
     self.skipWaiting();
     return;
   }
-  if (data.type === 'SAIDI_RELOAD_NOW') {
-    const client = event.source;
-    if (client && typeof client.navigate === 'function') {
-      try { event.waitUntil(client.navigate(client.url)); } catch (_) {}
-    }
-  }
+  /* AM334: SAIDI_RELOAD_NOW اتشال — مفيش أي مسار reload في الـSW. */
 });
 
 async function networkFirst(request, cacheName, cacheKey) {
