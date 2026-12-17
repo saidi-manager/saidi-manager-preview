@@ -18,7 +18,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await Promise.all(SHELL.map((url) => cache.add(url).catch(() => undefined)));
-    await self.skipWaiting();
+    /* AM329: مفيش skipWaiting هنا — الـSW الجديد يستنى لحد ما الصفحة تبعت SAIDI_SKIP_WAITING
+       وهي مش في ماتش. قبل كده كان بيفعّل نفسه فورًا ويبعت رسالة بتعمل reload للاعب. */
   })());
 });
 
@@ -30,15 +31,27 @@ self.addEventListener('activate', (event) => {
     );
     await Promise.all(oldPreviewCaches.map((key) => caches.delete(key)));
     await self.clients.claim();
-    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of windows) {
-      try { client.postMessage({ type: 'SAIDI_SW_UPDATED', cache: CACHE }); } catch (_) {}
-    }
+    /* AM329: مفيش broadcast لـSAIDI_SW_UPDATED. الصفحة بتسأل بنفسها (SAIDI_SW_QUERY)
+       لما تبقى مش في ماتش، وبعدها اللاعب هو اللي يقرر يحدّث. */
   })());
 });
 
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  if (data.type === 'SAIDI_SW_QUERY') {
+    try {
+      const reg = self.registration;
+      if (event.source) {
+        event.source.postMessage({
+          type: 'SAIDI_SW_STATE',
+          waiting: !!(reg && reg.waiting),
+          active: !!(reg && reg.active),
+          cache: CACHE
+        });
+      }
+    } catch (_) {}
+    return;
+  }
   if (data.type === 'SAIDI_SKIP_WAITING' || data.type === 'SKIP_WAITING') {
     self.skipWaiting();
     return;
