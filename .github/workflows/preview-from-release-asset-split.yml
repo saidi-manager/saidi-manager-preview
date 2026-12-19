@@ -14,10 +14,6 @@ on:
         description: Expected MD5 checksum
         required: true
         type: string
-      build_number:
-        description: Build number embedded in the HTML
-        required: true
-        type: string
 permissions:
   contents: read
   pages: write
@@ -35,7 +31,6 @@ jobs:
           ASSET_URL: ${{ inputs.release_asset_url }}
           EXPECTED_SIZE: ${{ inputs.expected_size }}
           EXPECTED_MD5: ${{ inputs.expected_md5 }}
-          BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -47,8 +42,6 @@ jobs:
               sys.exit('Rejected: expected_size must be decimal bytes')
           if not re.fullmatch(r'[0-9a-fA-F]{32}', os.environ['EXPECTED_MD5']):
               sys.exit('Rejected: expected_md5 must be 32 hexadecimal characters')
-          if not re.fullmatch(r'[0-9]+', os.environ['BUILD_NUMBER']):
-              sys.exit('Rejected: build_number must be decimal digits')
           PY
           curl --fail --location --silent --show-error --retry 2 --output downloaded-build.html "$ASSET_URL"
           python3 - <<'PY'
@@ -58,15 +51,10 @@ jobs:
           digest = hashlib.md5(open(path, 'rb').read()).hexdigest()
           expected_size = int(os.environ['EXPECTED_SIZE'])
           expected_md5 = os.environ['EXPECTED_MD5'].lower()
-          build_number = os.environ['BUILD_NUMBER']
           if size != expected_size:
               sys.exit(f'Size mismatch: expected {expected_size}, got {size}')
           if digest != expected_md5:
               sys.exit(f'MD5 mismatch: expected {expected_md5}, got {digest}')
-          html = open(path, encoding='utf-8', errors='replace').read()
-          if not re.search(r'SAIDI_BUILD\s*=\s*' + re.escape(build_number) + r'(?![0-9])', html):
-              sys.exit(f'Build number {build_number} not found in HTML')
-          print(f'Build number: {build_number}')
           print(f'Size: {size}')
           print(f'MD5: {digest}')
           PY
@@ -78,6 +66,51 @@ jobs:
           for f in saidi-sw-hook.js saidi-audio-comm.js saidi-name-tts.js saidi-card.png saidi-postmatch.png manifest.json version.json version.js sw.js app-192.png app-512.png app-maskable-192.png app-maskable-512.png apple-touch-icon.png favicon.ico favicon-16.png favicon-32.png favicon-48.png; do
             if [ -f "$f" ]; then cp "$f" site/; fi
           done
+          python3 - <<'PY'
+          import re, sys
+          html = open('downloaded-build.html', encoding='utf-8', errors='strict').read()
+          stamp_blocks = re.findall(r'<script\b(?=[^>]*\bid=["\']saidi-build-stamp["\'])[^>]*>(.*?)</script\s*>', html, re.I | re.S)
+          if len(stamp_blocks) != 1:
+              sys.exit(f'Expected exactly one saidi-build-stamp block, got {len(stamp_blocks)}')
+          assignments = re.findall(r'window\.__SAIDI_BUILD\s*=\s*(["\'])([A-Za-z0-9._-]+)\1\s*;', stamp_blocks[0])
+          if len(assignments) != 1:
+              sys.exit(f'Expected exactly one build assignment in stamp block, got {len(assignments)}')
+          if len(re.findall(r'window\.__SAIDI_BUILD\s*=', html)) != 1:
+              sys.exit('Expected exactly one window.__SAIDI_BUILD assignment in HTML')
+          build = assignments[0][1]
+          worker = open('sw.js', encoding='utf-8', newline='').read()
+          build_lines = list(re.finditer(r'(?m)^const BUILD = (.+?);(\r?)$', worker))
+          if len(build_lines) != 1:
+              sys.exit(f'Expected exactly one worker BUILD constant, got {len(build_lines)}')
+          match = build_lines[0]
+          old_value = match.group(1)
+          line_ending = match.group(2)
+          if len(old_value) < 2 or old_value[0] not in ("'", '"') or old_value[-1] != old_value[0]:
+              sys.exit('Worker BUILD value must be a quoted string')
+          old_build = old_value[1:-1]
+          quote = old_value[0]
+          if not re.fullmatch(r'[A-Za-z0-9._-]+', old_build):
+              sys.exit('Worker BUILD value contains unsupported characters')
+          old_line = match.group(0)
+          new_line = f'const BUILD = {quote}{build}{quote};{line_ending}'
+          updated = worker[:match.start()] + new_line + worker[match.end():]
+          if updated.replace(new_line, old_line, 1) != worker:
+              sys.exit('Worker substitution changed content outside the BUILD line')
+          if old_build != build and old_build in updated:
+              sys.exit(f'Old worker build {old_build} remains after substitution')
+          updated_lines = list(re.finditer(r'(?m)^const BUILD = (.+?);(\r?)$', updated))
+          if len(updated_lines) != 1 or updated_lines[0].group(1) != f'{quote}{build}{quote}':
+              sys.exit('Worker BUILD constant did not match the HTML stamp after substitution')
+          worker_lines = updated.splitlines()
+          if 'const CACHE = `saidi-shell-${CHANNEL}-${BUILD}`;' not in worker_lines:
+              sys.exit('Shell cache name is no longer derived from BUILD')
+          if 'const IMG_CACHE = `saidi-img-${CHANNEL}-${BUILD}`;' not in worker_lines:
+              sys.exit('Image cache name is no longer derived from BUILD')
+          open('site/sw.js', 'w', encoding='utf-8', newline='').write(updated)
+          print(f'Worker build derived from HTML: {build}')
+          print(f'Worker substitutions: exactly one line; old build remnants: 0')
+          print('Cache names derive from the same BUILD constant')
+          PY
           echo Final-path-site-index-html
       - name: Check inline script syntax
         run: |
