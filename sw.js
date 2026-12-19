@@ -1,6 +1,6 @@
 /* Saidi Manager preview service worker, build 616. */
 const CHANNEL = 'preview';
-const BUILD = '616AM344';
+const BUILD = '616AM345';
 const CACHE = `saidi-shell-${CHANNEL}-${BUILD}`;
 const IMG_CACHE = `saidi-img-${CHANNEL}-${BUILD}`;
 const INDEX_KEY = './index.html';
